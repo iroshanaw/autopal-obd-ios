@@ -56,3 +56,21 @@ Last updated: 2026-11-17
 | CarPlay "Health" row starts the shared health check | ⏳ (not compiled) | CarPlay Simulator |
 | Fault-code alerts clear; MISFIRE raised once (AlertRule) + 2 shared scenario rows | ⏳ (traced by hand, not compiled) | run `swift test` |
 | Renamed to Obdla; bundle `com.obdla.app`, widgets `com.obdla.app.widgets`, app group `group.com.obdla.app` | ⏳ (not built) | Register the new IDs + app group in the Apple Developer portal; **re-request the CarPlay driving-task entitlement for `com.obdla.app`** |
+
+## 3 Dec 2026 — App Store readiness pass (Claude; edited without a Swift toolchain: **not compiled**)
+
+| Item | Status | Evidence |
+|---|---|---|
+| CarPlay driving-task entitlement for `com.obdla.app` | ✅ per owner, 3 Dec | add portal screenshot to `docs/evidence/` |
+| `PrivacyInfo.xcprivacy` in app + widgets (UserDefaults CA92.1, 1C8F.1; no tracking, no collected data) | ⏳ not built | Archive › Validate |
+| Platforms iPhone + iPad only (visionOS / Mac removed), `MARKETING_VERSION` 1.0.0, `ITSAppUsesNonExemptEncryption` NO | ⏳ not built | — |
+| Settings = design/Android: Driving alerts (warnings only), Data › Delete all data (really wipes), About › Privacy policy + Terms (`AppLinks.swift`), version from bundle; "Mute for" removed (fixed 10 min on both) | ⏳ not compiled | build in Xcode |
+| Home alert card: "What this means" sheet + "Mute 10 min" (warnings only) | ⏳ not compiled | — |
+| Test car removed from defaults ("Your car" instead of Toyota Wigo / 1KR-VE / 2023) | ⏳ not compiled | — |
+| Alert sound row removed: nothing in the app plays a sound yet | open | design or code decision |
+| BLE scan list (`BleScanner` + `AdapterPickerView`) in Setup and Adapter; adapter remembered and reconnected on launch; no fixed "IOS-VLINK" | ⏳ not compiled | **test on the Wigo: T-iBLE-1/2 + UI-14** |
+| Setup = Android/design (permission step, choose adapter, connecting rows, car name + fuel type); Settings vehicle card › details editable | ⏳ not compiled | — |
+| Faults, Home, Engine off, Traffic log, Health check running rows: words = design/Android | ⏳ not compiled | compare with `docs/design/screens/ios-*.png` |
+| Wi-Fi tab = "coming soon" (as Android) | ⏳ | — |
+| Notification permission requested in setup, but no notification is ever sent | open | — |
+| Reconnect to the saved adapter on launch | ⏳ not compiled | — |

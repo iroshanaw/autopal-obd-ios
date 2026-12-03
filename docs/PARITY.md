@@ -27,12 +27,33 @@ This file is identical in both repos. Update both copies together.
 | **Alert headline value** | iOS headline had no reading | iOS `displayHeadline` = Android ("Coolant hot · 114 °C") on Home, CarPlay alert, Live Activity; CarPlay/Live Activity use the short car advice |
 | **CarPlay health check** | CarPlay had no check | Tap "Health" → shared `HealthCheckRunner`; row shows "Checking… n%" / "Check: Service soon"; coolant / battery words from `ReadingText` |
 | **Fault-code alerts** | iOS never cleared them and re-raised MISFIRE every evaluation | Cleared when the code is gone; raised once. Two scenarios appended to the shared `alert_scenarios.csv` (both repos); Android 68/68 |
+| **Privacy policy & Adapter sentence** | — | Privacy row + adapter sentence on both (iOS 3 Dec). |
+| **Home-screen widget** | — | Android widget built to phone-Widgets.png; iOS widget code still differs from ios-glance-Widgets.png — fix on iOS |
 
 
 ## Open — to align (follow the shared design)
 | Area | Design (both) | Android today | iOS today |
 |---|---|---|---|
-| Mute 10 min | Hides warnings, never critical | `AlertMuteController` | check `SettingsStore` mute (not yet compared) |
+| Mute 10 min | Hides warnings, never critical | `AlertMuteController` | ✅ same since 3 Dec (`VehicleStore.primaryAlert`) |
 | Car screen | AA store grid: Health · Coolant · Battery · Fuel · Engine · Faults | matches (1 Dec) | CarPlay list: Health · Coolant · Battery · Fuel · Faults (no Engine: CarPlay forbids real-time engine data) — intended difference |
 
 - **Open (01 Dec):** Android Auto grid now shows short status words ("Normal", "Charging") and puts DEMO in the header title ("Vehicle health · DEMO") because 800×480 cuts text at ~13 characters. Check CarPlay list rows use the same words and DEMO placement.
+
+## Audit + fixes 3 Dec 2026 (Claude; **neither app compiled after these edits**: build both before trusting this table)
+Android wording matched the design PNGs; iOS mostly did not. iOS was changed to the design (= Android) except where noted.
+
+| Area | Status | Both apps now |
+|---|---|---|
+| Tabs | ✅ | Home · Check · Faults · Settings |
+| Mute / Driving alerts | ✅ | "Mute 10 min" (fixed, no "Mute for") and Driving alerts off hide **warnings only**; critical always shows; mute ends on restart. Android `AlertMuteController(warningsEnabled)`, iOS `VehicleStore.primaryAlert`. Android footer text corrected. |
+| Alert sound | ✅ removed on both | Nothing played a sound on either app. Add back only with a real chime on both. |
+| Settings | ✅ | Vehicle card › details (name, fuel) · Adapter · (iOS Demo mode / Android Android Auto row) · Theme · Units · Driving alerts · Traffic log · Delete all data · version · "does not replace a professional mechanic" · Privacy policy (https://obdla.com/privacy) · Terms of use (https://obdla.com/terms) |
+| Home | ✅ | Alert card: headline with value + advice + "What this means" (iOS sheet / Android dialog, same text) + "Mute 10 min"; healthy advice + "Last full check …"; "Not connected" card; status line "Live · Bluetooth LE · <adapter>" |
+| Health check | ✅ | Running rows Done / Measuring… / Waiting on both |
+| Faults | ✅ | Checked line, chips "Check-engine light on/off" + "N stored · N pending", one list with SOON / STOP / INFO, "Emissions readiness · n of m", same monitor names, "Obdla reads codes but never clears them…" |
+| Setup | ✅ | Welcome → Plug in (1/3) → Find your adapter (2/3) → Choose your adapter / Connecting (3/3) → Connected to your car (Car name, Fuel Type, Warn me, Run first health check). iOS adds "replug if used with Android" |
+| Adapter | ✅ | Scan list ("Scan for adapters"), adapter remembered and reconnected on launch. iOS no longer shows "IOS-VLINK" or UUIDs. Wi-Fi: "coming soon" on both for v1 |
+| Engine off | ✅ | "Turn the ignition on", "The adapter works, but your car isn't answering.", Battery at rest ("—" when unknown; iOS used to show a fake 12.4 V), "Check these" (3 items), battery-drain note, Retry, Try demo (iOS) |
+| Traffic log | ✅ | Title "Traffic log", real adapter chip, same privacy note |
+| Car screen | intended difference | Android Auto grid has Engine and a "Mute 10 min" header action; CarPlay list has no Engine row and its alert has only "OK" (CarPlay rules) |
+| Design canvas | ⚠ open | The Claude Design boards still show "Alert sound" (both) and "Mute for" (iOS Settings) and the iOS Wi-Fi steps. Update those boards and re-export the Settings and Adapter PNGs. |

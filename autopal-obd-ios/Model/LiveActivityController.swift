@@ -22,7 +22,7 @@ public final class LiveActivityController {
     }
 
     /// Starts a new driving Live Activity if enabled and not already running.
-    public func start(vehicleName: String = "Toyota Wigo", vehicleEngine: String = "1KR-VE 1.0L", initialStore: VehicleStore) {
+    public func start(vehicleName: String = "Your car", vehicleEngine: String = "", initialStore: VehicleStore) {
         guard areActivitiesEnabled else { return }
 
         // Terminate any existing orphan activities first

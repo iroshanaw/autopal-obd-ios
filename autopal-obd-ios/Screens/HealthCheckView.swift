@@ -22,8 +22,17 @@ public struct HealthCheckView: View {
                     switch runner.state {
                     case .running(let progress):
                         runningCard(progress: progress)
-                        rows(CheckItem.allCases.map { item in
-                            CheckRow(title: HealthCheckText.title(item), detail: "", value: nil, status: .running)
+                        // Same as Android: rows finish in order as the single progress value advances.
+                        let items = CheckItem.allCases
+                        let doneCount = min(items.count, max(0, Int(progress * Double(items.count))))
+                        rows(items.enumerated().map { index, item in
+                            if index < doneCount {
+                                return CheckRow(title: HealthCheckText.title(item), detail: "Done", status: .pass)
+                            } else if index == doneCount {
+                                return CheckRow(title: HealthCheckText.title(item), detail: "Measuring…", status: .running)
+                            } else {
+                                return CheckRow(title: HealthCheckText.title(item), detail: "Waiting", status: .pending)
+                            }
                         })
                     case .done(let result, let finishedAt, let wasDemo, let duration):
                         VerdictCard(
@@ -96,7 +105,7 @@ public struct HealthCheckView: View {
             }
             .frame(width: 180, height: 180)
 
-            Text("Keep the engine idling and the car parked")
+            Text("Keep the engine idling and the car parked.")
                 .font(.headline)
                 .foregroundStyle(AutopalTokens.ink)
 

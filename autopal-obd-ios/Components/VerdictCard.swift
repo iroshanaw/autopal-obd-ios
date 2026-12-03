@@ -133,10 +133,10 @@ public struct VerdictCard: View {
     
     private var defaultSubtitle: String {
         switch verdict {
-        case .healthy: return "All systems operating normally"
-        case .serviceSoon: return "Service required soon"
-        case .stopAndCheck: return "Stop vehicle safely and inspect"
-        case .notConnected: return "Connect adapter to read telemetry"
+        case .healthy: return "Charging, cooling and fuel mixture normal."
+        case .serviceSoon: return "Something needs attention soon."
+        case .stopAndCheck: return "Stop when safe and check the car."
+        case .notConnected: return "Plug the adapter into the OBD port and switch the ignition on."
         }
     }
     
@@ -146,9 +146,9 @@ public struct VerdictCard: View {
         }
         switch verdict {
         case .notConnected:
-            return "Connect to adapter"
+            return "Connect"
         default:
-            return "Run full health check"
+            return "Run health check"
         }
     }
     

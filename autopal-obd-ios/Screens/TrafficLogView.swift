@@ -18,7 +18,9 @@ public struct TrafficLogView: View {
                         systemImage: "cpu"
                     )
                     StatusChip(
-                        text: "BLE • IOS-VLINK",
+                        text: appModel.settingsStore.isDemoMode
+                            ? "Demo"
+                            : "BLE · \(appModel.settingsStore.savedAdapterName ?? "Not connected")",
                         systemImage: "antenna.radiowaves.left.and.right"
                     )
                     if let proto = appModel.vehicleStore.protocolName {
@@ -45,7 +47,7 @@ public struct TrafficLogView: View {
                     Image(systemName: "hand.raised.fill")
                         .foregroundStyle(AutopalTokens.inkMuted)
                         .font(.footnote)
-                    Text("Traffic logs contain raw OBD-II diagnostic hex frames and your vehicle VIN. No GPS or location data is ever recorded.")
+                    Text("Shared logs contain no location. The VIN is included; it is replaced with a sample VIN when a log becomes a test fixture.")
                         .font(.caption)
                         .foregroundStyle(AutopalTokens.inkMuted)
                 }
@@ -54,7 +56,7 @@ public struct TrafficLogView: View {
             .padding(AutopalTokens.Spacing.s4)
         }
         .background(AutopalTokens.bg)
-        .navigationTitle("Traffic Log")
+        .navigationTitle("Traffic log")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

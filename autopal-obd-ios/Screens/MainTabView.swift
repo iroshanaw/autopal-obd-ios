@@ -47,6 +47,15 @@ public struct MainTabView: View {
                 showingSetup = true
             }
         }
+        .onChange(of: appModel.requestedTab) { _, tab in
+            guard let tab else { return }
+            selectedTab = tab
+            appModel.requestedTab = nil
+        }
+        .onChange(of: appModel.settingsStore.setupDone) { _, done in
+            // "Delete all data" resets setup: show it again.
+            if !done { showingSetup = true }
+        }
     }
     
     // MARK: - Compact TabView (< 840 pt: iPhone, Folded Duo, Unfolded Duo Portrait, Split View)

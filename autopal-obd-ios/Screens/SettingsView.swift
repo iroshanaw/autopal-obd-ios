@@ -8,6 +8,13 @@ public struct SettingsView: View {
     
     public init() {}
     
+    private static var versionString: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let build = info?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
+    }
+    
     public var body: some View {
         NavigationStack {
             @Bindable var settings = appModel.settingsStore
@@ -15,7 +22,11 @@ public struct SettingsView: View {
             List {
                 // Vehicle Profile Card
                 Section {
-                    vehicleProfileCard
+                    NavigationLink {
+                        VehicleDetailsView()
+                    } label: {
+                        vehicleProfileCard
+                    }
                 }
                 
                 // Connection
@@ -24,9 +35,9 @@ public struct SettingsView: View {
                         AdapterSetupView()
                     } label: {
                         HStack {
-                            Label("OBD Adapter", systemImage: "antenna.radiowaves.left.and.right")
+                            Text("Adapter")
                             Spacer()
-                            Text(appModel.vehicleStore.isConnected ? "Connected" : "Not Connected")
+                            Text(appModel.vehicleStore.isConnected ? "Connected" : "Not connected")
                                 .font(.footnote)
                                 .foregroundStyle(appModel.vehicleStore.isConnected ? AutopalTokens.primary : AutopalTokens.inkMuted)
                         }
@@ -42,18 +53,22 @@ public struct SettingsView: View {
                             }
                         }
                     )) {
-                        Label("Demo Mode", systemImage: "play.circle")
+                        Text("Demo mode")
                     }
                 }
                 
                 // Appearance
-                Section("APPEARANCE") {
+                Section {
                     Picker("Theme", selection: $settings.appearance) {
                         ForEach(AppearanceSetting.allCases) { opt in
                             Text(opt.label).tag(opt)
                         }
                     }
                     .pickerStyle(.segmented)
+                } header: {
+                    Text("APPEARANCE")
+                } footer: {
+                    Text("System follows your iPhone. CarPlay always follows the car's own light or dark setting.")
                 }
                 
                 // Units
@@ -64,7 +79,7 @@ public struct SettingsView: View {
                         }
                     }
                     
-                    Picker("Speed & Distance", selection: $settings.speedUnit) {
+                    Picker("Distance and speed", selection: $settings.speedUnit) {
                         ForEach(UnitFormatter.SpeedUnit.allCases) { unit in
                             Text(unit.label).tag(unit)
                         }
@@ -77,24 +92,35 @@ public struct SettingsView: View {
                     }
                 }
                 
-                // Driving Alerts
-                Section("ALERTS") {
-                    Toggle("Driving Alerts", isOn: $settings.drivingAlertsEnabled)
-                    Toggle("Sound Effects", isOn: $settings.alertSoundEnabled)
+                // Alerts (UI_DESIGN-iOS §8a: critical alerts can be muted, never switched off)
+                Section {
+                    Toggle(isOn: $settings.drivingAlertsEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Driving alerts")
+                            Text("Coolant, charging and low fuel")
+                                .font(.footnote)
+                                .foregroundStyle(AutopalTokens.inkMuted)
+                        }
+                    }
+
+                } header: {
+                    Text("ALERTS")
+                } footer: {
+                    Text("Mute and Driving alerts only hide warnings. Critical alerts, like an overheating engine, always show.")
                 }
                 
-                // Diagnostics & Data
-                Section("DATA & DIAGNOSTICS") {
+                // Data
+                Section("DATA") {
                     NavigationLink {
                         TrafficLogView()
                     } label: {
-                        Label("Raw OBD Traffic Log", systemImage: "doc.text.magnifyingglass")
+                        Text("Traffic log")
                     }
                     
                     Button(role: .destructive) {
                         showingResetAlert = true
                     } label: {
-                        Label("Reset App Data", systemImage: "trash")
+                        Text("Delete all data")
                             .foregroundStyle(AutopalTokens.critical)
                     }
                 }
@@ -104,24 +130,33 @@ public struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text("1.0 (Build 1)")
+                        Text(Self.versionString)
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
                     
-                    Text("Obdla reads diagnostic OBD-II telemetry directly from your vehicle. It is designed for situational awareness and does not replace a certified mechanic.")
-                        .font(.caption)
+                    Text("Monitors live engine health and diagnostic codes. Obdla does not replace a professional mechanic.")
+                        .font(.footnote)
                         .foregroundStyle(AutopalTokens.inkMuted)
+                    
+                    Link(destination: AppLinks.privacyPolicy) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Privacy policy")
+                            Text("Obdla keeps your car data on this phone. No account, no ads, no cloud.")
+                                .font(.footnote)
+                                .foregroundStyle(AutopalTokens.inkMuted)
+                        }
+                    }
+                    Link("Terms of use", destination: AppLinks.terms)
                 }
             }
             .background(AutopalTokens.bg)
             .navigationTitle("Settings")
-            .confirmationDialog("Reset all app settings?", isPresented: $showingResetAlert, titleVisibility: .visible) {
-                Button("Reset All Settings", role: .destructive) {
-                    appModel.settingsStore.appearance = .system
-                    appModel.settingsStore.drivingAlertsEnabled = true
-                    appModel.settingsStore.alertSoundEnabled = true
-                    appModel.settingsStore.setupDone = false
+            .confirmationDialog("Delete all data?", isPresented: $showingResetAlert, titleVisibility: .visible) {
+                Button("Delete all data", role: .destructive) {
+                    appModel.deleteAllData()
                 }
+            } message: {
+                Text("This disconnects the adapter and removes your car, readings, settings and saved adapter from this iPhone. It can't be undone.")
             }
         }
     }
@@ -135,18 +170,21 @@ public struct SettingsView: View {
                 .foregroundStyle(AutopalTokens.primary)
             
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(appModel.settingsStore.vehicleYear) \(appModel.settingsStore.vehicleName)")
+                Text(appModel.settingsStore.vehicleName)
                     .font(.headline)
                     .foregroundStyle(AutopalTokens.ink)
-                Text(appModel.settingsStore.vehicleEngine)
+                // Design: "2025 · 1.0 L petrol · VIN read"
+                let details = [
+                    appModel.settingsStore.vehicleYear,
+                    appModel.settingsStore.vehicleEngine,
+                    appModel.settingsStore.fuelType.lowercased(),
+                    appModel.vehicleStore.vin != nil ? "VIN read" : ""
+                ]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: " · ")
+                Text(details)
                     .font(.footnote)
                     .foregroundStyle(AutopalTokens.inkMuted)
-                
-                if let vin = appModel.vehicleStore.vin {
-                    Text("VIN: \(vin)")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(AutopalTokens.inkMuted)
-                }
             }
             
             Spacer()

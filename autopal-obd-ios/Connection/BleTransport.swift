@@ -226,11 +226,7 @@ nonisolated public final class BleTransport: NSObject, ObdTransport, @unchecked 
     }
     
     private func isPreferredAdapterName(_ name: String) -> Bool {
-        let upper = name.uppercased()
-        return upper.contains("VLINK") ||
-               upper.contains("OBD") ||
-               upper.contains("ELM") ||
-               upper.contains("VGATE")
+        BleScanner.isLikelyObdAdapter(name)
     }
 }
 

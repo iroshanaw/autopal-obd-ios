@@ -11,6 +11,7 @@ public struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Binding var selectedTab: Int
     @State private var showingAdapterSheet = false
+    @State private var explainedAlert: AlertItem?
     @State private var containerWidth: CGFloat = 393
     
     public init(selectedTab: Binding<Int>) {
@@ -130,32 +131,79 @@ public struct HomeView: View {
     @ViewBuilder
     private var verdictOrDisconnectedSection: some View {
         if isConnected {
-            VerdictCard(
-                verdict: appModel.vehicleStore.verdict,
-                primaryAlertText: appModel.vehicleStore.primaryAlert?.displayHeadline(store: appModel.vehicleStore),
-                actionTitle: "Run health check",
-                action: { selectedTab = 1 }
-            )
+            VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
+                if let alert = appModel.vehicleStore.primaryAlert {
+                    // Design ios-Home-Warning: headline with value, advice, "What this means" + "Mute 10 min".
+                    VerdictCard(
+                        verdict: alert.severity == .critical ? .stopAndCheck : .serviceSoon,
+                        actionTitle: "What this means",
+                        title: alert.displayHeadline(store: appModel.vehicleStore),
+                        advice: alert.advice,
+                        action: { explainedAlert = alert }
+                    )
+                    if alert.severity == .warning, !appModel.settingsStore.alertsMuted {
+                        Button("Mute \(appModel.settingsStore.muteDurationMinutes) min") {
+                            appModel.settingsStore.muteAlerts()
+                        }
+                        .buttonStyle(.glass)
+                    }
+                } else {
+                    VerdictCard(
+                        verdict: appModel.vehicleStore.verdict,
+                        actionTitle: "Run health check",
+                        advice: healthyAdvice,
+                        caption: lastCheckCaption,
+                        action: { selectedTab = 1 }
+                    )
+                }
+            }
+            .sheet(item: $explainedAlert) { alert in
+                AlertExplanationView(alert: alert)
+                    .presentationDetents([.medium])
+            }
         } else {
             disconnectedCard
         }
+    }
+    
+    /// Android `healthyAdvice` wording.
+    private var healthyAdvice: String {
+        let store = appModel.vehicleStore
+        switch store.verdict {
+        case .serviceSoon where !store.storedDtcs.isEmpty:
+            return "\(store.storedDtcs.count) fault code(s) stored · see Faults."
+        case .stopAndCheck:
+            return "Stop when safe and check the car."
+        default:
+            return store.storedDtcs.isEmpty && store.pendingDtcs.isEmpty
+                ? "No fault codes. Charging, cooling and fuel mixture normal."
+                : "Charging, cooling and fuel mixture normal."
+        }
+    }
+    
+    /// "Last full check 5 min ago" / "No full check yet" (Android `lastCheckCaption`).
+    private var lastCheckCaption: String {
+        if case .done(_, let finishedAt, _, _) = appModel.healthCheckRunner.state {
+            return "Last full check " + RelativeTime.ago(finishedAt)
+        }
+        return "No full check yet"
     }
     
     // MARK: - Landscape Health Pane (UI_DESIGN-iOS §6 Duo-Landscape)
     
     private var healthSummaryPane: some View {
         VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
-            Text("SYSTEM HEALTH")
+            Text("HEALTH")
                 .font(.caption.bold())
                 .foregroundStyle(AutopalTokens.inkMuted)
                 .padding(.horizontal, AutopalTokens.Spacing.s1)
             
             VStack(spacing: 0) {
                 let temp = appModel.vehicleStore.coolantTempC
-                let coolingWarn = temp != nil && temp! > 105
+                let coolingWarn = temp.map { $0 >= HealthCheck.coolantWarnC } ?? false
                 CheckRow(
-                    title: "Cooling System",
-                    detail: coolingWarn ? "Coolant running hotter than normal" : "Radiator and thermostat normal",
+                    title: "Coolant",
+                    detail: temp.map { ReadingText.coolant($0) } ?? "No reading",
                     value: temp.map { "\(Int($0)) °C" } ?? "—",
                     status: coolingWarn ? .warning : .pass
                 )
@@ -163,10 +211,11 @@ public struct HomeView: View {
                 Divider().padding(.leading, 54)
                 
                 let volts = appModel.vehicleStore.batteryVoltage
-                let chargeWarn = volts != nil && (volts! < 12.0 || volts! > 15.0)
+                let batteryWord = volts.map { ReadingText.battery($0, rpm: appModel.vehicleStore.rpm) }
+                let chargeWarn = batteryWord == "Not charging" || batteryWord == "Too high"
                 CheckRow(
-                    title: "Electrical & Alternator",
-                    detail: chargeWarn ? "Charging voltage outside nominal range" : "Alternator output nominal",
+                    title: "Battery",
+                    detail: batteryWord ?? "No reading",
                     value: volts.map { String(format: "%.1f V", $0) } ?? "—",
                     status: chargeWarn ? .warning : .pass
                 )
@@ -175,9 +224,9 @@ public struct HomeView: View {
                 
                 let dtcCount = appModel.vehicleStore.storedDtcs.count
                 CheckRow(
-                    title: "Diagnostic Faults",
-                    detail: dtcCount > 0 ? "\(dtcCount) trouble code(s) stored in ECU" : "No active fault codes recorded",
-                    value: "\(dtcCount) DTCs",
+                    title: "Fault codes",
+                    detail: dtcCount > 0 ? "\(dtcCount) stored · see Faults" : "No fault codes",
+                    value: "\(dtcCount)",
                     status: dtcCount > 0 ? .warning : .pass
                 )
             }
@@ -198,17 +247,20 @@ public struct HomeView: View {
     }
     
     private var statusLineText: String {
-        if appModel.vehicleStore.isLive {
-            if appModel.settingsStore.isDemoMode {
-                return "DEMO • \(appModel.settingsStore.demoScenario.rawValue.uppercased())"
-            } else {
-                return "LIVE • BLE • \(appModel.vehicleStore.elmVersion ?? "OBD")"
-            }
-        } else if isConnected {
-            return "CONNECTING"
-        } else {
-            return "OFFLINE"
+        // Same pattern as Android: "Live · Bluetooth LE · <adapter>", "Live · Demo", "Not connected · <adapter>".
+        let store = appModel.vehicleStore
+        let state: String
+        switch store.phase {
+        case .live: state = "Live"
+        case .noEcu: state = "Ignition off?"
+        case .disconnected: state = "Not connected"
+        default: state = "Connecting…"
         }
+        if appModel.settingsStore.isDemoMode {
+            return "\(state) · Demo"
+        }
+        let parts = [state, store.phase == .live ? "Bluetooth LE" : nil, appModel.settingsStore.savedAdapterName]
+        return parts.compactMap { $0 }.joined(separator: " · ")
     }
     
     // MARK: - Disconnected Card
@@ -220,11 +272,11 @@ public struct HomeView: View {
                 .foregroundStyle(AutopalTokens.inkMuted)
                 .padding(.top, AutopalTokens.Spacing.s2)
             
-            Text("Not Connected")
+            Text("Not connected")
                 .font(.title3.bold())
                 .foregroundStyle(AutopalTokens.ink)
             
-            Text("Connect your OBD adapter to view live engine telemetry and driving health alerts.")
+            Text("Plug the adapter into the OBD port and switch the ignition on.")
                 .font(.footnote)
                 .foregroundStyle(AutopalTokens.inkMuted)
                 .multilineTextAlignment(.center)
@@ -246,7 +298,7 @@ public struct HomeView: View {
                 Button {
                     appModel.connectDemo(scenario: .normal)
                 } label: {
-                    Text("Try Demo")
+                    Text("Try demo")
                         .font(.subheadline.bold())
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)

@@ -11,7 +11,7 @@ public struct EngineOffView: View {
         if let v = appModel.vehicleStore.batteryVoltage {
             return String(format: "%.1f", v)
         }
-        return "12.4"
+        return "—"
     }
     
     public var body: some View {
@@ -28,7 +28,7 @@ public struct EngineOffView: View {
                         .font(.title2.bold())
                         .foregroundStyle(AutopalTokens.ink)
                     
-                    Text("The OBD adapter is responding, but your vehicle's engine computer (ECU) is off.")
+                    Text("The adapter works, but your car isn't answering.")
                         .font(.subheadline)
                         .foregroundStyle(AutopalTokens.inkMuted)
                         .multilineTextAlignment(.center)
@@ -42,10 +42,10 @@ public struct EngineOffView: View {
                 // Battery at Rest
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("BATTERY AT REST")
+                        Text("Battery at rest")
                             .font(.caption.bold())
                             .foregroundStyle(AutopalTokens.inkMuted)
-                        Text("Reading from adapter pin 16")
+                        Text("Read by the adapter")
                             .font(.footnote)
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
@@ -68,14 +68,14 @@ public struct EngineOffView: View {
                 
                 // Troubleshooting Steps
                 VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-                    Text("CHECK YOUR VEHICLE")
+                    Text("Check these")
                         .font(.caption.bold())
                         .foregroundStyle(AutopalTokens.inkMuted)
                     
                     VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
-                        troubleshootRow(icon: "1.circle.fill", text: "Turn ignition key to the ON position (dash lights illuminated)")
-                        troubleshootRow(icon: "2.circle.fill", text: "Push-button start: press twice without touching the brake")
-                        troubleshootRow(icon: "3.circle.fill", text: "Start the engine to read live driving telemetry")
+                        troubleshootRow(icon: "1.circle.fill", text: "Key turned to ON (dashboard lights on)")
+                        troubleshootRow(icon: "2.circle.fill", text: "Adapter pushed firmly into the OBD port")
+                        troubleshootRow(icon: "3.circle.fill", text: "Light on the adapter is on")
                     }
                 }
                 .padding(AutopalTokens.Spacing.s3)
@@ -86,7 +86,7 @@ public struct EngineOffView: View {
                 HStack(spacing: AutopalTokens.Spacing.s2) {
                     Image(systemName: "battery.100.bolt")
                         .foregroundStyle(AutopalTokens.primary)
-                    Text("Obdla stops polling when the ignition is off to protect your battery.")
+                    Text("Leaving the ignition on without the engine running drains the battery.")
                         .font(.caption)
                         .foregroundStyle(AutopalTokens.inkMuted)
                 }
@@ -94,12 +94,14 @@ public struct EngineOffView: View {
                 
                 // Actions
                 VStack(spacing: AutopalTokens.Spacing.s2) {
-                    Button("Try Demo Mode") {
+                    Button("Retry") {
+                        appModel.connectBle()
+                    }
+                    .buttonStyle(.glassProminent)
+                    Button("Try demo") {
                         appModel.connectDemo(scenario: .normal)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(AutopalTokens.primary)
-                    .controlSize(.regular)
+                    .buttonStyle(.glass)
                 }
             }
             .padding(AutopalTokens.Spacing.s4)

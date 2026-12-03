@@ -93,11 +93,35 @@ public final class VehicleStore {
     public var maf: Double? { readings["MAF"] }
     
     /// Most critical alert currently active, if any.
+    /// Same rule as Android `AlertMuteController`: "Mute" and "Driving alerts" off hide WARNINGS only.
+    /// Critical alerts always show. The verdict is not affected.
     public var primaryAlert: AlertItem? {
         if let critical = activeAlerts.first(where: { $0.severity == .critical }) {
             return critical
         }
+        let defaults = UserDefaults(suiteName: appGroupSuite)
+        if let mutedUntil = defaults?.object(forKey: "alertsMutedUntil") as? Date, mutedUntil > Date() {
+            return nil
+        }
+        let warningsEnabled = defaults?.object(forKey: "drivingAlertsEnabled") as? Bool ?? true
+        guard warningsEnabled else { return nil }
         return activeAlerts.first(where: { $0.severity == .warning })
+    }
+    
+    /// Clears everything read from the car ("Delete all data").
+    public func clearVehicleData() {
+        phase = .disconnected
+        readings = [:]
+        activeAlerts = []
+        storedDtcs = []
+        pendingDtcs = []
+        readiness = nil
+        vin = nil
+        protocolName = nil
+        elmVersion = nil
+        adapterVoltage = nil
+        lastUpdated = nil
+        verdict = .notConnected
     }
     
     // MARK: - Update from Core Snapshot
@@ -142,7 +166,7 @@ public final class VehicleStore {
     // MARK: - Shared Snapshot for Widgets
     
     private func writeSharedSnapshot() {
-        let savedVehicleName = UserDefaults(suiteName: appGroupSuite)?.string(forKey: "vehicleName") ?? "Toyota Wigo"
+        let savedVehicleName = UserDefaults(suiteName: appGroupSuite)?.string(forKey: "vehicleName") ?? SettingsStore.defaultVehicleName
         let snapshot = SharedSnapshot(
             vehicleName: savedVehicleName,
             verdictTitle: verdict.title,

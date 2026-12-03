@@ -101,7 +101,9 @@ public enum AutopalTokens {
 private extension Color {
     init(light: UInt32, lightAlpha: Double, dark: UInt32, darkAlpha: Double) {
         #if canImport(UIKit)
-        self.init(uiColor: UIColor { traits in
+        // @Sendable + nonisolated helper: UIKit resolves this on SwiftUI's render thread, and the
+        // app target defaults to MainActor isolation, which would trap in dispatch_assert_queue.
+        self.init(uiColor: UIColor { @Sendable traits in
             traits.userInterfaceStyle == .dark
                 ? UIColor(rgb: dark, alpha: darkAlpha)
                 : UIColor(rgb: light, alpha: lightAlpha)
@@ -121,7 +123,7 @@ private extension Color {
 
 #if canImport(UIKit)
 private extension UIColor {
-    convenience init(rgb: UInt32, alpha: Double) {
+    nonisolated convenience init(rgb: UInt32, alpha: Double) {
         let r = CGFloat((rgb >> 16) & 0xFF) / 255.0
         let g = CGFloat((rgb >> 8) & 0xFF) / 255.0
         let b = CGFloat(rgb & 0xFF) / 255.0

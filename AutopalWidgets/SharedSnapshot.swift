@@ -16,7 +16,7 @@ nonisolated public struct SharedSnapshot: Codable, Sendable {
     public var timestamp: Date
     
     public init(
-        vehicleName: String = "Toyota Wigo",
+        vehicleName: String = "Your car",
         verdictTitle: String = "Healthy",
         verdictSeverity: String = "healthy",
         coolantTempC: Double? = 90.0,

@@ -22,42 +22,25 @@ public struct FaultsView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: AutopalTokens.Spacing.s4) {
-                    // Check Engine Light Status Card
-                    milStatusCard
+                VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s4) {
+                    // Design (ios-Faults-*.png) = Android FaultsScreen
+                    Text(checkedLine)
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.inkMuted)
                     
-                    // Stored DTCs Section
-                    if !storedDtcs.isEmpty {
-                        faultsSection(
-                            title: "CONFIRMED FAULT CODES",
-                            subtitle: "These faults triggered the Check Engine light",
-                            codes: storedDtcs,
-                            isPending: false
-                        )
-                    }
+                    chips
                     
-                    // Pending DTCs Section
-                    if !pendingDtcs.isEmpty {
-                        faultsSection(
-                            title: "PENDING FAULT CODES",
-                            subtitle: "Detected during current driving cycle; not yet confirmed",
-                            codes: pendingDtcs,
-                            isPending: true
-                        )
-                    }
-                    
-                    // Empty State
                     if storedDtcs.isEmpty && pendingDtcs.isEmpty {
                         emptyFaultsCard
+                    } else {
+                        faultList
                     }
                     
-                    // Emissions Readiness Section
-                    if let readiness = appModel.vehicleStore.readiness {
-                        readinessCard(readiness)
-                    }
+                    readinessCard
                     
-                    // Educational Notice: We Never Clear Codes
-                    neverClearsNotice
+                    Text("Obdla reads codes but never clears them. Clearing hides problems and resets the emissions monitors.")
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.inkMuted)
                 }
                 .padding(AutopalTokens.Spacing.s4)
             }
@@ -66,191 +49,167 @@ public struct FaultsView: View {
         }
     }
     
-    // MARK: - MIL Status Card
-    
-    private var milStatusCard: some View {
-        HStack(spacing: AutopalTokens.Spacing.s3) {
-            Image(systemName: milOn ? "engine.combustion.fill" : "checkmark.seal.fill")
-                .font(.system(size: 34))
-                .foregroundStyle(milOn ? AutopalTokens.warning : AutopalTokens.primary)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(milOn ? "Check Engine Light Is ON" : "Check Engine Light Is OFF")
-                    .font(.headline)
-                    .foregroundStyle(AutopalTokens.ink)
-                Text(milOn ? "\(storedDtcs.count) stored fault(s), \(pendingDtcs.count) pending" : "No active diagnostic malfunction indicators reported")
-                    .font(.footnote)
-                    .foregroundStyle(AutopalTokens.inkMuted)
-            }
-            
-            Spacer()
+    private var checkedLine: String {
+        guard appModel.vehicleStore.isLive, let updated = appModel.vehicleStore.lastUpdated else {
+            return "Not checked yet"
         }
-        .padding(AutopalTokens.Spacing.s3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(milOn ? AutopalTokens.warningContainer : AutopalTokens.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
+        let seconds = max(0, Int(Date().timeIntervalSince(updated)))
+        let ago = seconds < 60 ? "\(seconds) s ago" : "\(seconds / 60) min ago"
+        return "Checked \(ago) · rechecks every minute"
     }
     
-    // MARK: - Faults Section
+    // MARK: - Chips
     
-    private func faultsSection(title: String, subtitle: String, codes: [String], isPending: Bool) -> some View {
-        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
-            Text(title)
-                .font(.caption.bold())
-                .foregroundStyle(AutopalTokens.inkMuted)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(AutopalTokens.inkMuted)
-                .padding(.bottom, AutopalTokens.Spacing.s1)
-            
-            VStack(spacing: AutopalTokens.Spacing.s2) {
-                ForEach(codes, id: \.self) { code in
-                    faultRow(code: code, isPending: isPending)
+    private var chips: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: AutopalTokens.Spacing.s2) { milChip; countChip }
+            VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) { milChip; countChip }
+        }
+    }
+    
+    private var milChip: some View {
+        Label(milOn ? "Check-engine light on" : "Check-engine light off",
+              systemImage: milOn ? "bell" : "checkmark")
+            .font(.subheadline.bold())
+            .foregroundStyle(milOn ? AutopalTokens.warning : AutopalTokens.ink)
+            .padding(.horizontal, AutopalTokens.Spacing.s3)
+            .frame(minHeight: 32)
+            .background(milOn ? AutopalTokens.warningContainer : AutopalTokens.surface)
+            .clipShape(Capsule())
+    }
+    
+    private var countChip: some View {
+        Text("\(storedDtcs.count) stored · \(pendingDtcs.count) pending")
+            .font(.subheadline.bold())
+            .foregroundStyle(AutopalTokens.ink)
+            .padding(.horizontal, AutopalTokens.Spacing.s3)
+            .frame(minHeight: 32)
+            .background(AutopalTokens.surface)
+            .clipShape(Capsule())
+    }
+    
+    // MARK: - Fault list (stored first, then pending as INFO)
+    
+    private var faultList: some View {
+        VStack(spacing: 0) {
+            let rows = storedDtcs.map { ($0, false) } + pendingDtcs.map { ($0, true) }
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                faultRow(code: row.0, isPending: row.1)
+                if index < rows.count - 1 {
+                    Divider().overlay(AutopalTokens.outline)
                 }
             }
         }
+        .padding(.horizontal, AutopalTokens.Spacing.s4)
+        .background(AutopalTokens.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
     
     private func faultRow(code: String, isPending: Bool) -> some View {
-        let (headline, advice, isCritical) = faultDetails(for: code)
-        
-        return VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
-            HStack {
-                Text(code)
-                    .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(isCritical ? AutopalTokens.criticalContainer : AutopalTokens.warningContainer)
-                    .foregroundStyle(isCritical ? AutopalTokens.critical : AutopalTokens.warning)
-                    .clipShape(Capsule())
-                
-                Spacer()
-                
-                Text(isPending ? "PENDING" : isCritical ? "CRITICAL" : "ATTENTION")
-                    .font(.caption2.bold())
-                    .foregroundStyle(isCritical ? AutopalTokens.critical : AutopalTokens.warning)
+        let info = ReadingText.dtcInfo(code)
+        let tag = isPending ? "INFO" : (info.critical ? "STOP" : "SOON")
+        let title = isPending ? "\(info.name) (pending)" : info.name
+        return HStack(spacing: AutopalTokens.Spacing.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(AutopalTokens.ink)
+                Text("\(Text(code).bold()) · \(isPending ? "not confirmed yet" : info.advice)")
+                    .font(.footnote)
+                    .foregroundStyle(AutopalTokens.inkMuted)
+                    .lineLimit(2)
             }
-            
-            Text(headline)
-                .font(.subheadline.bold())
-                .foregroundStyle(AutopalTokens.ink)
-            
-            Text(advice)
-                .font(.footnote)
-                .foregroundStyle(AutopalTokens.inkMuted)
+            Spacer()
+            Text(tag)
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .frame(minHeight: 26)
+                .foregroundStyle(isPending ? AutopalTokens.inkMuted : (info.critical ? AutopalTokens.onPrimary : AutopalTokens.ink))
+                .background(isPending ? AutopalTokens.bg : (info.critical ? AutopalTokens.critical : AutopalTokens.warning))
+                .clipShape(Capsule())
         }
-        .padding(AutopalTokens.Spacing.s3)
-        .background(AutopalTokens.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
+        .padding(.vertical, AutopalTokens.Spacing.s3)
+        .accessibilityElement(children: .combine)
     }
     
     // MARK: - Empty State
     
     private var emptyFaultsCard: some View {
-        VStack(spacing: AutopalTokens.Spacing.s2) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 40))
-                .foregroundStyle(AutopalTokens.primary)
-                .padding(.top, AutopalTokens.Spacing.s2)
-            
-            Text("No Fault Codes Stored")
+        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s1) {
+            Text("No fault codes")
                 .font(.headline)
                 .foregroundStyle(AutopalTokens.ink)
-            
-            Text("Your vehicle engine computer reports no active or pending diagnostic trouble codes.")
+            Text("The car reports no stored or pending codes.")
                 .font(.footnote)
                 .foregroundStyle(AutopalTokens.inkMuted)
-                .multilineTextAlignment(.center)
         }
         .padding(AutopalTokens.Spacing.s4)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(AutopalTokens.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
     
-    // MARK: - Readiness Card
+    // MARK: - Readiness
     
-    private func readinessCard(_ readiness: ReadinessStatus) -> some View {
+    private var readinessCard: some View {
         VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-            Text("I/M EMISSIONS READINESS")
-                .font(.caption.bold())
-                .foregroundStyle(AutopalTokens.inkMuted)
-            
-            Text("Monitors completed for emissions inspection testing")
-                .font(.caption)
-                .foregroundStyle(AutopalTokens.inkMuted)
-            
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: AutopalTokens.Spacing.s2) {
-                ForEach(readiness.available, id: \.self) { monitor in
-                    let isReady = !readiness.incomplete.contains(monitor)
-                    HStack(spacing: 6) {
-                        Image(systemName: isReady ? "checkmark.circle.fill" : "clock.fill")
-                            .foregroundStyle(isReady ? AutopalTokens.primary : AutopalTokens.warning)
-                            .font(.caption)
-                        Text(friendlyMonitorName(monitor))
-                            .font(.caption)
-                            .foregroundStyle(AutopalTokens.ink)
+            if let readiness = appModel.vehicleStore.readiness {
+                let ready = readiness.available.filter { !readiness.incomplete.contains($0) }.count
+                Text("Emissions readiness · \(ready) of \(readiness.available.count)")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(AutopalTokens.inkMuted)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
+                    ForEach(readiness.available, id: \.self) { monitor in
+                        let isReady = !readiness.incomplete.contains(monitor)
+                        HStack(spacing: 6) {
+                            Image(systemName: isReady ? "checkmark" : "exclamationmark")
+                                .foregroundStyle(isReady ? AutopalTokens.primary : AutopalTokens.warning)
+                            Text(friendlyMonitorName(monitor))
+                                .foregroundStyle(AutopalTokens.ink)
+                            if !isReady {
+                                Text("· testing")
+                                    .foregroundStyle(AutopalTokens.warning)
+                            }
+                        }
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(AutopalTokens.Spacing.s2)
-                    .background(AutopalTokens.bg)
-                    .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
                 }
-            }
-        }
-        .padding(AutopalTokens.Spacing.s3)
-        .background(AutopalTokens.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
-    }
-    
-    // MARK: - Educational Notice (Rule 3)
-    
-    private var neverClearsNotice: some View {
-        HStack(alignment: .top, spacing: AutopalTokens.Spacing.s2) {
-            Image(systemName: "shield.lefthalf.filled")
-                .foregroundStyle(AutopalTokens.primary)
-                .font(.subheadline)
-            
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Obdla does not clear fault codes")
-                    .font(.footnote.bold())
-                    .foregroundStyle(AutopalTokens.ink)
-                Text("Clearing codes without repair masks mechanical issues, resets emissions testing readiness, and risks engine damage. Repair the cause and your ECU will clear the light automatically.")
-                    .font(.caption)
+            } else {
+                Text("Emissions readiness")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(AutopalTokens.inkMuted)
+                Text("Connect to the car to read the emissions monitors.")
+                    .font(.footnote)
                     .foregroundStyle(AutopalTokens.inkMuted)
             }
         }
-        .padding(AutopalTokens.Spacing.s3)
+        .padding(AutopalTokens.Spacing.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(AutopalTokens.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
     
     // MARK: - Helpers
     
-    /// Shared table (ReadingText.dtcInfo = Android ReadingText.dtcInfo).
-    private func faultDetails(for code: String) -> (headline: String, advice: String, isCritical: Bool) {
-        let info = ReadingText.dtcInfo(code)
-        return (info.name, info.advice, info.critical)
-    }
-    
     private func friendlyMonitorName(_ monitor: MonitorType) -> String {
         switch monitor {
         case .misfire: return "Misfire"
-        case .fuelSystem: return "Fuel System"
+        case .fuelSystem: return "Fuel system"
         case .components: return "Components"
         case .catalyst: return "Catalyst"
-        case .heatedCatalyst: return "Heated Catalyst"
-        case .evap: return "Evaporative"
-        case .secondaryAir: return "Secondary Air"
-        case .acRefrigerant: return "A/C Refrigerant"
-        case .o2Sensor: return "O2 Sensor"
-        case .o2Heater: return "O2 Heater"
-        case .egr: return "EGR System"
-        case .nmhcCatalyst: return "NMHC Catalyst"
+        case .heatedCatalyst: return "Heated catalyst"
+        case .evap: return "EVAP"
+        case .secondaryAir: return "Secondary air"
+        case .acRefrigerant: return "A/C"
+        case .o2Sensor: return "O2 sensor"
+        case .o2Heater: return "O2 heater"
+        case .egr: return "EGR"
+        case .nmhcCatalyst: return "NMHC catalyst"
         case .noxScr: return "NOx / SCR"
-        case .boostPressure: return "Boost Pressure"
-        case .exhaustGasSensor: return "Exhaust Gas"
-        case .pmFilter: return "PM Filter"
+        case .boostPressure: return "Boost pressure"
+        case .exhaustGasSensor: return "Exhaust sensor"
+        case .pmFilter: return "Particulate filter"
         case .egrVvt: return "EGR / VVT"
         }
     }

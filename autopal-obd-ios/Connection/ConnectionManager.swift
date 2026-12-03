@@ -59,8 +59,8 @@ public actor ConnectionManager {
         transport.setScenario(scenario)
     }
     
-    /// Connects to a physical BLE OBD-II adapter (e.g. IOS-VLINK).
-    public func connectBle(peripheralName: String? = "IOS-VLINK", peripheralId: UUID? = nil) {
+    /// Connects to a physical BLE OBD-II adapter chosen by the user.
+    public func connectBle(peripheralName: String? = nil, peripheralId: UUID? = nil) {
         disconnect()
         
         activeMode = .ble(peripheralName: peripheralName ?? "OBD Adapter")
@@ -73,7 +73,7 @@ public actor ConnectionManager {
             clock: clock,
             adapter: "ELM327",
             transportType: "BLE",
-            device: peripheralName ?? "IOS-VLINK"
+            device: peripheralName ?? "BLE adapter"
         )
         self.client = client
         

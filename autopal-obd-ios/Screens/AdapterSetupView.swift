@@ -7,8 +7,6 @@ public struct AdapterSetupView: View {
     @Environment(\.dismiss) private var dismiss
     
     @State private var selectedTab: AdapterTab = .bluetooth
-    @State private var wifiHost: String = "192.168.0.10"
-    @State private var wifiPort: String = "35000"
     
     public enum AdapterTab: String, CaseIterable, Identifiable {
         case bluetooth = "Bluetooth"
@@ -53,7 +51,7 @@ public struct AdapterSetupView: View {
             .padding(AutopalTokens.Spacing.s4)
         }
         .background(AutopalTokens.bg)
-        .navigationTitle("OBD Adapter")
+        .navigationTitle("Adapter")
         .navigationBarTitleDisplayMode(.inline)
     }
     
@@ -106,39 +104,13 @@ public struct AdapterSetupView: View {
     
     private var bleSection: some View {
         VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-            Text("BLUETOOTH LE ADAPTER")
+            Text("BLUETOOTH ADAPTERS")
                 .font(.caption.bold())
                 .foregroundStyle(AutopalTokens.inkMuted)
             
-            // Connect to default / known IOS-VLINK button
-            Button {
-                appModel.connectBle(peripheralName: "IOS-VLINK")
-            } label: {
-                HStack {
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.title3)
-                        .foregroundStyle(AutopalTokens.primary)
-                    
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("IOS-VLINK")
-                            .font(.headline)
-                            .foregroundStyle(AutopalTokens.ink)
-                        Text("Default BLE UART • 18F0 / 2AF0 / 2AF1")
-                            .font(.footnote)
-                            .foregroundStyle(AutopalTokens.inkMuted)
-                    }
-                    
-                    Spacer()
-                    
-                    Text("Connect")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(AutopalTokens.primary)
-                }
-                .padding(AutopalTokens.Spacing.s3)
-                .background(AutopalTokens.surface)
-                .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
+            AdapterPickerView { adapter in
+                appModel.connect(to: adapter)
             }
-            .buttonStyle(.plain)
             
             // Replug Tip Callout
             HStack(alignment: .top, spacing: AutopalTokens.Spacing.s2) {
@@ -163,70 +135,21 @@ public struct AdapterSetupView: View {
     
     // MARK: - Wi-Fi Section
     
+    /// Same as Android: Wi-Fi adapters are not offered in v1 (no Wi-Fi adapter tested yet).
+    /// `WifiTransport` and `AppModel.connectWifi` stay in the code for a later release.
     private var wifiSection: some View {
-        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-            Text("WI-FI OBD-II ADAPTER")
-                .font(.caption.bold())
-                .foregroundStyle(AutopalTokens.inkMuted)
-            
-            VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-                Text("How to connect:")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(AutopalTokens.ink)
-                
-                VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
-                    Label("Plug your Wi-Fi adapter into the OBD port", systemImage: "1.circle.fill")
-                    Label("Join the adapter Wi-Fi in iOS Settings (e.g. WiFi_OBDII)", systemImage: "2.circle.fill")
-                    Label("Cellular data remains active for maps and music", systemImage: "3.circle.fill")
-                }
+        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
+            Text("Wi-Fi adapters: coming soon")
+                .font(.headline)
+                .foregroundStyle(AutopalTokens.ink)
+            Text("Use a Bluetooth adapter for now, or try Demo to see how Obdla works.")
                 .font(.footnote)
                 .foregroundStyle(AutopalTokens.inkMuted)
-                
-                Divider()
-                
-                HStack {
-                    Text("Host IP")
-                        .font(.footnote.bold())
-                        .foregroundStyle(AutopalTokens.inkMuted)
-                    Spacer()
-                    TextField("192.168.0.10", text: $wifiHost)
-                        .font(.footnote.monospaced())
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("Port")
-                        .font(.footnote.bold())
-                        .foregroundStyle(AutopalTokens.inkMuted)
-                    Spacer()
-                    TextField("35000", text: $wifiPort)
-                        .font(.footnote.monospaced())
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                Button {
-                    let portInt = Int(wifiPort) ?? 35000
-                    appModel.connectWifi(host: wifiHost.trimmingCharacters(in: .whitespacesAndNewlines), port: portInt)
-                } label: {
-                    HStack {
-                        Spacer()
-                        Image(systemName: "wifi")
-                        Text(isConnected ? "Reconnect Wi-Fi" : "Connect to Wi-Fi Adapter")
-                            .font(.subheadline.bold())
-                        Spacer()
-                    }
-                    .padding(.vertical, AutopalTokens.Spacing.s2)
-                    .foregroundStyle(AutopalTokens.surface)
-                    .background(AutopalTokens.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
-                }
-                .buttonStyle(.plain)
-                .padding(.top, AutopalTokens.Spacing.s2)
-            }
-            .padding(AutopalTokens.Spacing.s3)
-            .background(AutopalTokens.surface)
-            .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
         }
+        .padding(AutopalTokens.Spacing.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AutopalTokens.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
     }
     
     // MARK: - Demo Section

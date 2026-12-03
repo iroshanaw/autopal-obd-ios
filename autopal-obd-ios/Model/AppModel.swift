@@ -15,6 +15,9 @@ public final class AppModel {
     /// Shared health check (phone tab + CarPlay), same as Android AppGraph.healthCheckRunner.
     public let healthCheckRunner: HealthCheckRunner
     
+    /// Asks the root view to switch tab (e.g. Setup › "Run first health check" → Check). Reset after use.
+    public var requestedTab: Int?
+    
     private var previousPhase: ConnectionPhase = .disconnected
     @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     
@@ -34,9 +37,11 @@ public final class AppModel {
         
         startObservingSnapshots()
         
-        // Auto-connect Demo mode if enabled, else attempt BLE
+        // Auto-connect: Demo if chosen, else the saved adapter (only after setup).
         if settingsStore.isDemoMode {
             connectDemo(scenario: settingsStore.demoScenario)
+        } else if settingsStore.setupDone, settingsStore.savedAdapterId != nil {
+            connectBle()
         }
     }
     
@@ -63,12 +68,22 @@ public final class AppModel {
         }
     }
     
-    /// Connects to a physical BLE adapter (e.g. IOS-VLINK).
-    public func connectBle(peripheralName: String? = "IOS-VLINK", peripheralId: UUID? = nil) {
+    /// Connects to a BLE adapter. With no arguments it uses the saved adapter; with none saved,
+    /// the transport picks the first adapter whose name looks like an OBD adapter.
+    public func connectBle(peripheralName: String? = nil, peripheralId: UUID? = nil) {
         settingsStore.isDemoMode = false
+        let name = peripheralName ?? settingsStore.savedAdapterName
+        let id = peripheralId ?? settingsStore.savedAdapterId.flatMap { UUID(uuidString: $0) }
         Task {
-            await connectionManager.connectBle(peripheralName: peripheralName, peripheralId: peripheralId)
+            await connectionManager.connectBle(peripheralName: name, peripheralId: id)
         }
+    }
+    
+    /// Connects to an adapter picked from the list and remembers it.
+    public func connect(to adapter: DiscoveredBleAdapter) {
+        settingsStore.savedAdapterId = adapter.id.uuidString
+        settingsStore.savedAdapterName = adapter.name
+        connectBle(peripheralName: adapter.name, peripheralId: adapter.id)
     }
     
     /// Connects to a Wi-Fi OBD adapter (default 192.168.0.10:35000).
@@ -95,6 +110,13 @@ public final class AppModel {
         Task {
             await connectionManager.disconnect()
         }
+    }
+    
+    /// Settings › Data › Delete all data: disconnects, forgets the car, adapter, settings and setup.
+    public func deleteAllData() {
+        disconnect()
+        vehicleStore.clearVehicleData()
+        settingsStore.deleteAllData()
     }
     
     // MARK: - Snapshot Observation

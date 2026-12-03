@@ -41,7 +41,7 @@ nonisolated public struct DriveActivityAttributes: ActivityAttributes, Sendable 
     public var vehicleName: String
     public var vehicleEngine: String
 
-    public init(vehicleName: String = "Toyota Wigo", vehicleEngine: String = "1KR-VE 1.0L") {
+    public init(vehicleName: String = "Your car", vehicleEngine: String = "") {
         self.vehicleName = vehicleName
         self.vehicleEngine = vehicleEngine
     }
