@@ -311,7 +311,7 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
                 // Only what the car said: no codes. Readiness monitors are shown on the phone's Faults tab.
                 detailText: "No stored or pending codes"
             )
-            clearItem.setImage(UIImage(systemName: "checkmark.circle.fill"))
+            clearItem.setImage(CarPlayGaugeImage.symbol("checkmark.circle", level: .normal, traits: carTraits))
             return [clearItem]
         }
 
@@ -322,8 +322,9 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
                 text: info.title,
                 detailText: "\(code) · \(severityLabel)"
             )
-            let iconName = info.isCritical ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"
-            item.setImage(UIImage(systemName: iconName))
+            item.setImage(info.isCritical
+                ? CarPlayGaugeImage.symbol("xmark.octagon", level: .critical, traits: carTraits)
+                : CarPlayGaugeImage.symbol("exclamationmark.triangle", level: .warning, traits: carTraits))
             return item
         }
     }

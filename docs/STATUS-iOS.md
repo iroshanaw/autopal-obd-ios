@@ -92,7 +92,8 @@ Last updated: 2026-11-17
 | Traffic log header `app=0.1.0` vs Settings version 1.0.0 | open | — |
 | CarPlay app opened to nothing: Info.plist CarPlay scene lacked `UISceneClassName = CPTemplateApplicationScene` | ✅ fixed; CP-1/CP-2 pass in CarPlay Simulator with Iro.iPhone (owner screenshot 3 Dec 10:13) | add screenshot to `docs/evidence/` |
 | CarPlay Health rows: equal-size row images (rings for Coolant/Battery/Fuel, tinted symbols for Health/Faults), "<verdict> · checked … ago", chevrons on Health and Faults (Faults row opens the Faults tab) | ⏳ built + installed on Iro.iPhone, not yet seen on the car screen | — |
-| CarPlay CP-3..CP-8 (update rate, alert, Faults tab, knob, Live Activity, widget) | ❓ not run | owner, CarPlay Simulator |
+| CarPlay on Lenovo D1 head unit, 2018 Toyota Wigo, live data: Health tab rows aligned (rings for Coolant/Battery, chevrons), health check from the car "Checking… n%" → "Check: Healthy" in ~60 s, Faults tab "No fault codes" | ✅ works on Lenovo D1 + Wigo ([2026-12-03_carplay_d1_wigo_rows_and_healthcheck.md](evidence/2026-12-03_carplay_d1_wigo_rows_and_healthcheck.md)) | Fuel row showed "Not available" (build before the "Not reported by this car" text); Faults tab icons were still the old white style (fixed after, not yet on the phone) |
+| CarPlay CP-3, CP-4 (alert), CP-6 (knob), CP-7 (Live Activity), CP-8 (widget) | ❓ not run | owner |
 
 ## 3 Dec 2026 — first real-car run on iOS + CarPlay
 | Item | Status | Evidence |
