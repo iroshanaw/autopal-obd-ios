@@ -33,3 +33,18 @@ command,reply_lines,param,expected,tolerance,note
 ATRV,14.2V,ADAPTER_VOLTAGE,14.2,0.001,
 ATRV,12.4V,ADAPTER_VOLTAGE,12.4,0.001,
 ATRV,?,ADAPTER_VOLTAGE,,,unsupported on some clones: expect null
+010B,410B21,map,33,0,0x21 = 33 kPa
+010E,410E82,timing_advance,1.0,0.01,130*0.5-64 = 1.0 deg
+011F,411F0241,run_time,577,0,0x0241 = 577 s
+0121,4121000A,mil_distance,10,0,0x000A = 10 km
+0130,4130FF,warmups_since_clear,255,0,255 or more
+0131,41311EFE,distance_since_clear,7934,0,0x1EFE = 7934 km
+0133,41335C,baro,92,0,0x5C = 92 kPa
+013C,413C135D,cat_temp_b1s1,455.7,0.01,0x135D*0.1-40 = 455.7 C
+013E,413E0846,cat_temp_b1s2,171.8,0.01,0x0846*0.1-40 = 171.8 C
+0144,41448000,commanded_lambda,1.0,0.001,0x8000/32768 = 1.0
+0145,414580,relative_throttle,50.20,0.01,128*100/255
+0149,414929,pedal,16.08,0.01,41*100/255
+014D,414D001E,mil_time,30,0,0x001E = 30 min
+014E,414E4F80,time_since_clear,20352,0,0x4F80 = 20352 min
+0151,415101,fuel_type,1,0,1 = Petrol

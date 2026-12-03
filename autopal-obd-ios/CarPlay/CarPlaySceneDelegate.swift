@@ -10,7 +10,7 @@ import AutopalCore
 /// - No realtime engine needles/gauges (RPM/speed omitted).
 /// - No settings, Demo, or setup on CarPlay; if setup isn't done, show "Open Obdla on your iPhone to set up".
 /// - Telemetry updates throttled via `CarPlayThrottle` (<= 1 update / 10 s).
-/// - Row titles never change (Health, Coolant, Battery, Fuel, Faults); only detail text updates.
+/// - Row titles stay constant for the connection (Health, Coolant/Oil, Battery, slot 4, Faults); only detail text updates.
 /// - Day and night follows the car's appearance, not the app's Settings.
 @MainActor
 public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
@@ -31,6 +31,8 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
     private var lastPresentedCriticalAlertId: AlertId?
     private var currentAlertTemplate: CPAlertTemplate?
     private var isDisplayingSetupPrompt: Bool = false
+    private var lockedSlot2: Slot?
+    private var lockedSlot4: Slot?
 
     override public init() {
         super.init()
@@ -63,6 +65,8 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         self.lastPresentedCriticalAlertId = nil
         self.currentAlertTemplate = nil
         self.isDisplayingSetupPrompt = false
+        self.lockedSlot2 = nil
+        self.lockedSlot4 = nil
         if CarPlaySceneDelegate.shared === self {
             CarPlaySceneDelegate.shared = nil
         }
@@ -133,6 +137,18 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
 
     /// Called by `AppModel` when vehicle telemetry or alert state changes.
     public func update(from store: VehicleStore) {
+        if store.phase == .disconnected {
+            lockedSlot2 = nil
+            lockedSlot4 = nil
+        } else if store.isLive {
+            if lockedSlot2 == nil, let s2 = store.slot(for: .coolant) {
+                lockedSlot2 = s2
+            }
+            if lockedSlot4 == nil, let s4 = store.slot(for: .fuel) {
+                lockedSlot4 = s4
+            }
+        }
+
         // If setup transitioned from incomplete to complete, update root template
         if isDisplayingSetupPrompt && isSetupDone, let interfaceController {
             showMainTabs(on: interfaceController)
@@ -221,20 +237,36 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         }
         items.append(verdictItem)
 
-        // 2. Coolant Temperature (Title constant: "Coolant")
+        let usesFahrenheit = AppModel.shared?.settingsStore.temperatureUnit == .fahrenheit
+        let fmt = AppModel.shared?.settingsStore.unitFormatter ?? UnitFormatter()
+
+        // 2. Slot 2: Coolant -> Oil (title constant once resolved for the connection)
+        let slot2 = lockedSlot2 ?? store.slot(for: .coolant)
+        let slot2Title = slot2?.title ?? "Coolant"
+        let slot2Val: Double? = slot2.flatMap { $0.readingId != nil ? store.slotValue($0) : nil } ?? store.coolantTempC
         let coolantDetail: String
-        let coolantIcon: String
-        if let c = store.coolantTempC {
-            let word = ReadingText.coolant(c)
-            coolantDetail = "\(Int(c.rounded())) °C · \(word)"
-            coolantIcon = c >= HealthCheck.coolantWarnC ? "thermometer.high" : (c < HealthCheck.engineWarmC ? "thermometer.low" : "thermometer.medium")
+        let coolantImage: UIImage
+        if slot2?.readingId == "oil_temp" {
+            if let oil = slot2Val {
+                let word = oil >= 120 ? "Hot" : (oil < 70 ? "Warming up" : "Normal")
+                coolantDetail = "\(fmt.formatTemperature(oil)) · \(word)"
+                coolantImage = CarPlayGaugeImage.oil(oil, usesFahrenheit: usesFahrenheit, traits: carTraits)
+            } else {
+                coolantDetail = store.isLive ? "Not reported by this car" : "Not available"
+                coolantImage = CarPlayGaugeImage.symbol("thermometer", level: .normal, traits: carTraits)
+            }
         } else {
-            coolantDetail = "Not available"
-            coolantIcon = "thermometer"
+            if let c = slot2Val {
+                let word = ReadingText.coolant(c)
+                coolantDetail = "\(fmt.formatTemperature(c)) · \(word)"
+                coolantImage = CarPlayGaugeImage.coolant(c, usesFahrenheit: usesFahrenheit, traits: carTraits)
+            } else {
+                coolantDetail = store.isLive ? "Not reported by this car" : "Not available"
+                coolantImage = CarPlayGaugeImage.symbol("thermometer", level: .normal, traits: carTraits)
+            }
         }
-        let coolantItem = CPListItem(text: "Coolant", detailText: coolantDetail)
-        coolantItem.setImage(store.coolantTempC.map { CarPlayGaugeImage.coolant($0, traits: carTraits) }
-            ?? CarPlayGaugeImage.symbol(coolantIcon, level: .normal, traits: carTraits))
+        let coolantItem = CPListItem(text: slot2Title, detailText: coolantDetail)
+        coolantItem.setImage(coolantImage)
         items.append(coolantItem)
 
         // 3. Battery Voltage (Title constant: "Battery")
@@ -245,7 +277,7 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
             batteryDetail = String(format: "%.1f V · ", v) + word
             batteryIcon = word == "Charging" ? "battery.100.bolt" : (word == "Low" || word == "Not charging" ? "battery.25" : "battery.100")
         } else {
-            batteryDetail = "Not available"
+            batteryDetail = store.isLive ? "Not reported by this car" : "Not available"
             batteryIcon = "bolt.fill"
         }
         let batteryItem = CPListItem(text: "Battery", detailText: batteryDetail)
@@ -254,18 +286,49 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         } ?? CarPlayGaugeImage.symbol(batteryIcon, level: .normal, traits: carTraits))
         items.append(batteryItem)
 
-        // 4. Fuel Level (Title constant: "Fuel")
-        let fuelDetail: String
-        if let f = store.fuelLevel {
-            fuelDetail = "\(Int(f)) %"
+        // 4. Slot 4: Fuel -> Intake air -> Outside (never say "Fuel" on a car without a fuel source)
+        let slot4 = lockedSlot4 ?? store.slot(for: .fuel)
+        let slot4Title: String
+        let slot4Detail: String
+        let slot4Image: UIImage
+        if let slot4, slot4.readingId == "intake_air" {
+            slot4Title = slot4.title
+            if let intake = store.slotValue(slot4) {
+                let word = intake >= 60 ? "Warm" : "Normal"
+                slot4Detail = "\(fmt.formatTemperature(intake)) · \(word)"
+                slot4Image = CarPlayGaugeImage.slot4(readingId: "intake_air", value: intake, usesFahrenheit: usesFahrenheit, traits: carTraits)
+            } else {
+                slot4Detail = store.isLive ? "Not reported by this car" : "Not available"
+                slot4Image = CarPlayGaugeImage.symbol("thermometer.medium", level: .normal, traits: carTraits)
+            }
+        } else if let slot4, slot4.readingId == "ambient" {
+            slot4Title = slot4.title
+            if let ambient = store.slotValue(slot4) {
+                let word = ambient <= 3 ? "Cold" : "Normal"
+                slot4Detail = "\(fmt.formatTemperature(ambient)) · \(word)"
+                slot4Image = CarPlayGaugeImage.slot4(readingId: "ambient", value: ambient, usesFahrenheit: usesFahrenheit, traits: carTraits)
+            } else {
+                slot4Detail = store.isLive ? "Not reported by this car" : "Not available"
+                slot4Image = CarPlayGaugeImage.symbol("thermometer.sun", level: .normal, traits: carTraits)
+            }
+        } else if let slot4, slot4.readingId == nil {
+            slot4Title = "Extra"
+            slot4Detail = store.isLive ? "Not reported by this car" : "Not available"
+            slot4Image = CarPlayGaugeImage.symbol("gauge.with.dots.needle.bottom.50percent", level: .normal, traits: carTraits)
         } else {
-            // Live but no fuel reading: this car doesn't report PID 2F (e.g. Toyota Wigo). Say so, never "0 %".
-            fuelDetail = store.isLive ? "Not reported by this car" : "Not available"
+            slot4Title = slot4?.title ?? "Fuel"
+            let fuel = slot4.flatMap { store.slotValue($0) } ?? store.fuelLevel
+            if let f = fuel {
+                slot4Detail = "\(Int(f.rounded())) %"
+                slot4Image = CarPlayGaugeImage.slot4(readingId: "fuel_level", value: f, usesFahrenheit: usesFahrenheit, traits: carTraits)
+            } else {
+                slot4Detail = store.isLive ? "Not reported by this car" : "Not available"
+                slot4Image = CarPlayGaugeImage.symbol("fuelpump", level: .normal, traits: carTraits)
+            }
         }
-        let fuelItem = CPListItem(text: "Fuel", detailText: fuelDetail)
-        fuelItem.setImage(store.fuelLevel.map { CarPlayGaugeImage.fuel($0, traits: carTraits) }
-            ?? CarPlayGaugeImage.symbol("fuelpump", level: .normal, traits: carTraits))
-        items.append(fuelItem)
+        let slot4Item = CPListItem(text: slot4Title, detailText: slot4Detail)
+        slot4Item.setImage(slot4Image)
+        items.append(slot4Item)
 
         // 5. Faults Summary (Title constant: "Faults", matching UI_DESIGN-iOS §7)
         let faultsDetail: String

@@ -39,6 +39,7 @@ This file is identical in both repos. Update both copies together.
 
 - **Open (03 Dec):** iOS phone Fuel gauge shows "Normal" above 15 % (like Engine / Coolant on iOS); Android `ReadingText.fuel` gives no word. Decide one rule for both. Engine-off "Try demo" hidden while already in Demo (iOS).
 - **Open (03 Dec):** iOS health check result has a "Run again" button, and changing the Demo scenario clears the last result. Android has neither; add both to Android. iOS demo car is now parked (speed 0, ~800 rpm), matching the Android demo.
+- **Open (03 Dec):** iOS `BleScanner` + `AdapterPickerView` now filter out non-OBD accessories (Apple Continuity `0x004C`, HID/wearables), probe likely OBD candidates (`UART + ATZ -> ELM327`), collapse unverified/non-OBD devices under "Other Bluetooth devices", and auto-connect when 1 verified adapter is found. Consider matching on Android.
 - **Open (01 Dec):** Android Auto grid now shows short status words ("Normal", "Charging") and puts DEMO in the header title ("Vehicle health · DEMO") because 800×480 cuts text at ~13 characters. Check CarPlay list rows use the same words and DEMO placement.
 
 ## Audit + fixes 3 Dec 2026 (Claude; **neither app compiled after these edits**: build both before trusting this table)
@@ -60,23 +61,23 @@ Android wording matched the design PNGs; iOS mostly did not. iOS was changed to 
 | Car screen | intended difference | Android Auto grid has Engine and a "Mute 10 min" header action; CarPlay list has no Engine row and its alert has only "OK" (CarPlay rules) |
 | Design canvas | ⚠ open | The Claude Design boards still show "Alert sound" (both) and "Mute for" (iOS Settings) and the iOS Wi-Fi steps. Update those boards and re-export the Settings and Adapter PNGs. |
 
-## Universal-car changes (3 Dec, docs/CAPABILITY-MODEL.md) — docs and design done, **code not started on either app**
+## Universal-car changes (3 Dec, docs/CAPABILITY-MODEL.md) — iOS Phases 1–3 compile; Android pending
 Shared data files (`readings.json`, `ble_candidates.json`, `profiles/`) and the `.elm` fixtures are byte-identical in both repos. No car-specific code on either platform.
 | Area | Both apps must | Android | iOS |
 |---|---|---|---|
-| Discovery → `VehicleCapabilities` | Same steps, budget and field names (CM §2) | ☐ | ☐ |
-| Fingerprint key (VIN optional) | Saved car keyed by fingerprint; migrate existing VIN-keyed data | ☐ | ☐ |
-| Readings registry | Decode from `readings.json`; no PID formulas in code | ☐ | ☐ |
-| Adaptive slots | Home, AA grid / CarPlay list, widgets, Live Activity; slot 4 Fuel → Intake air → Outside | ☐ | ☐ |
-| Not-reported line | Same words, max 4 names | ☐ | ☐ |
-| Health check rows 2 and 6 | "Readiness & code history", "Misfires" / "Sensors live" | ☐ | ☐ |
-| Faults | History line, permanent codes, misfire counters, Fault detail with freeze frame | ☐ | ☐ |
-| Vehicle details | Engine identity group | ☐ | ☐ |
-| Setup step 4 | No-VIN variant | ☐ | ☐ |
-| Fuel alerts | Only when slot 4 is a fuel source | ☐ | ☐ |
-| Service allowlist | `ElmSession` refuses write/control services and EEPROM AT commands | ☐ | ☐ |
-| BLE candidates | From `ble_candidates.json`; write only to the accepted UART characteristic | ☐ | ☐ |
-| Ignition sense | `ATIGN` when supported | ☐ | ☐ |
-| Demo scenarios | "No fuel level, no VIN", "Codes cleared" | ☐ | ☐ |
-| Fixture | `petrol-can11-nofuel-novin.elm` passes the 6 assertions in CM §8 | ☐ | ☐ |
-| Design exports | UI addendum lists the boards | ☐ | ☐ |
+| Discovery → `VehicleCapabilities` | Same steps, budget and field names (CM §2) | ☐ | ☑ (core + app wired) |
+| Fingerprint key (VIN optional) | Saved car keyed by fingerprint; migrate existing VIN-keyed data | ☐ | ☑ (compiles; unverified on device) |
+| Readings registry | Decode from `readings.json`; no PID formulas in code | ☐ | ☑ (core + app) |
+| Adaptive slots | Home, AA grid / CarPlay list, widgets, Live Activity; slot 4 Fuel → Intake air → Outside | ☐ | ☑ (compiles; simulator visual check pending) |
+| Not-reported line | Same words, max 4 names | ☐ | ☑ (directly under gauges + sheet) |
+| Health check rows 2 and 6 | "Readiness & code history", "Misfires" / "Sensors live" | ☐ | ☑ (compiles; "–" badge added) |
+| Faults | History line, permanent codes, misfire counters, Fault detail with freeze frame | ☐ | ☑ (compiles) |
+| Vehicle details | Engine identity group | ☐ | ☑ (compiles) |
+| Setup step 4 | No-VIN variant | ☐ | ☑ (compiles) |
+| Fuel alerts | Only when slot 4 is a fuel source | ☐ | ☑ (core) |
+| Service allowlist | `ElmSession` refuses write/control services and EEPROM AT commands | ☐ | ☑ |
+| BLE candidates | From `ble_candidates.json`; write only to the accepted UART characteristic | ☐ | ☑ (compiles; unverified on device) |
+| Ignition sense | `ATIGN` when supported | ☐ | ☑ (compiles; stops polling & ends Live Activity) |
+| Demo scenarios | "No fuel level, no VIN", "Codes cleared" | ☐ | ☑ (compiles) |
+| Fixture | `petrol-can11-nofuel-novin.elm` passes the 6 assertions in CM §8 | ☐ | ☑ |
+| Design exports | UI addendum lists the boards | ☐ | ☑ (`docs/design/screens/` + `#Preview`s) |

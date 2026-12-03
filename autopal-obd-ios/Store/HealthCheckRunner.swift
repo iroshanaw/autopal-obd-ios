@@ -68,8 +68,31 @@ public final class HealthCheckRunner {
         state = .idle
     }
 
+    /// Evaluates the current snapshot immediately for `#Preview` result states.
+    public func evaluatePreviewNow(wasDemo: Bool = false) {
+        let result = HealthCheck.evaluate([currentSnapshot()])
+        state = .done(result: result, finishedAt: Date().addingTimeInterval(-120), wasDemo: wasDemo, duration: 58)
+    }
+
     private func currentSnapshot() -> VehicleSnapshot {
-        VehicleSnapshot(phase: store.phase, readings: store.readings, readiness: store.readiness,
-                        storedDtcs: store.storedDtcs, pendingDtcs: store.pendingDtcs)
+        VehicleSnapshot(
+            phase: store.phase,
+            adapterVersion: store.elmVersion,
+            protocolId: store.protocolName,
+            vin: store.vin,
+            readings: store.readings,
+            readiness: store.readiness,
+            storedDtcs: store.storedDtcs,
+            pendingDtcs: store.pendingDtcs,
+            capabilities: store.capabilities,
+            slots: store.slots,
+            notReported: store.notReported,
+            values: store.values,
+            permanentDtcs: store.permanentDtcs,
+            freezeFrames: store.freezeFrames,
+            codeHistory: store.codeHistory,
+            misfire: store.misfire,
+            ignitionOn: store.ignitionOn
+        )
     }
 }

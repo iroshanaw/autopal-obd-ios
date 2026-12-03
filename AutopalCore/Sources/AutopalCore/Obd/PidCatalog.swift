@@ -1,163 +1,84 @@
 import Foundation
 
-/// Catalog of supported Mode 01 PIDs, their formulas, byte counts and units.
+/// Reading id of the adapter's supply voltage (`ATRV`), which is not a Mode 01 reading.
+public let adapterVoltageId = "adapter_voltage"
+
+/// Thin layer over `ReadingRegistry` for code that still uses the legacy reading names
+/// (`RPM`, `COOLANT_TEMP`, …: fixture `@expect reading` lines and the app). No formulas here:
+/// every value is decoded by the registry's fixed decoder kinds (CAPABILITY-MODEL §3).
+/// Same mapping as Android `Param.readingId`.
 public enum PidCatalog: Sendable {
-    public static let supportedPids: [UInt8] = [
-        0x04, 0x05, 0x06, 0x07, 0x0A, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x2F, 0x42, 0x46, 0x5C
+
+    /// Legacy name → readings.json id. New readings exist only as ids in `VehicleSnapshot.values`.
+    public static let legacyNames: [(name: String, readingId: String)] = [
+        ("RPM", "rpm"),
+        ("SPEED", "speed"),
+        ("COOLANT_TEMP", "coolant"),
+        ("INTAKE_TEMP", "intake_air"),
+        ("OIL_TEMP", "oil_temp"),
+        ("AMBIENT_TEMP", "ambient"),
+        ("THROTTLE", "throttle"),
+        ("ENGINE_LOAD", "load"),
+        ("SHORT_FUEL_TRIM_B1", "stft_b1"),
+        ("LONG_FUEL_TRIM_B1", "ltft_b1"),
+        ("MAF", "maf"),
+        ("FUEL_PRESSURE", "fuel_pressure"),
+        ("FUEL_LEVEL", "fuel_level"),
+        ("CONTROL_MODULE_VOLTAGE", "module_voltage"),
+        ("ADAPTER_VOLTAGE", adapterVoltageId)
     ]
 
+    private static let nameById: [String: String] = Dictionary(uniqueKeysWithValues: legacyNames.map { ($0.readingId, $0.name) })
+    private static let idByName: [String: String] = Dictionary(uniqueKeysWithValues: legacyNames.map { ($0.name, $0.readingId) })
+
+    public static func legacyName(forReadingId id: String) -> String? { nameById[id] }
+    public static func readingId(forLegacyName name: String) -> String? { idByName[name] }
+
+    /// Legacy name for a request (`010C` or hinted `010C1`), or `ADAPTER_VOLTAGE` for `ATRV`.
     public static func paramName(forCommand command: String) -> String? {
-        var baseCmd = command.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if baseCmd.hasPrefix("01") && baseCmd.count == 5 && baseCmd.hasSuffix("1") {
-            baseCmd = String(baseCmd.dropLast())
+        var base = command.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if base == "ATRV" { return "ADAPTER_VOLTAGE" }
+        if base.hasPrefix("01") && base.count == 5 && base.hasSuffix("1") {
+            base = String(base.dropLast())
         }
-        switch baseCmd {
-        case "0104": return "ENGINE_LOAD"
-        case "0105": return "COOLANT_TEMP"
-        case "0106": return "SHORT_FUEL_TRIM_B1"
-        case "0107": return "LONG_FUEL_TRIM_B1"
-        case "010A": return "FUEL_PRESSURE"
-        case "010C": return "RPM"
-        case "010D": return "SPEED"
-        case "010F": return "INTAKE_TEMP"
-        case "0110": return "MAF"
-        case "0111": return "THROTTLE"
-        case "012F": return "FUEL_LEVEL"
-        case "0142": return "CONTROL_MODULE_VOLTAGE"
-        case "0146": return "AMBIENT_TEMP"
-        case "015C": return "OIL_TEMP"
-        case "ATRV": return "ADAPTER_VOLTAGE"
-        default: return nil
-        }
+        guard let def = ReadingRegistry.shared.byCommand(base) else { return nil }
+        return legacyName(forReadingId: def.id)
     }
 
-    /// Decodes an OBD-II reply line for a given command.
+    /// Decodes one reply with the formula only (no plausibility check), as `pid_vectors.csv` expects.
+    /// Headers-off parser: a line must start with `41 <pid>`. `ATRV` replies ("12.4V") are read as volts.
+    /// The live path (`ObdClient`) uses `ReadingRegistry.decode`, which also applies the plausible range.
     public static func decode(command: String, lines: [String]) -> Double? {
-        let baseCmd = command.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-
-        if baseCmd == "ATRV" {
-            return decodeAdapterVoltage(lines: lines)
-        }
-
-        guard baseCmd.hasPrefix("01"), baseCmd.count == 4 else {
-            return nil
-        }
-
-        let pidHex = String(baseCmd.dropFirst(2))
-        let expectedPrefix = "41" + pidHex
-
-        var data = extractDataBytes(lines: lines, expectedPrefix: expectedPrefix)
-        if data == nil && pidHex == "07" {
-            // Tolerates clone firmware / fixture quirk where 0107 returns 4106
-            data = extractDataBytes(lines: lines, expectedPrefix: "4106")
-        }
-
-        guard let dataBytes = data else {
-            return nil
-        }
-
-        return decodePidValue(pidHex: pidHex, data: dataBytes)
+        let base = command.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if base == "ATRV" { return decodeAdapterVoltage(lines: lines) }
+        let registry = ReadingRegistry.shared
+        guard let def = registry.byCommand(base), def.mode == "01",
+              let data = firstPayload(def, lines: lines) else { return nil }
+        return registry.decodeRaw(def, data)
     }
 
-    private static func extractDataBytes(lines: [String], expectedPrefix: String) -> [UInt8]? {
-        for line in lines {
-            let compact = line.unicodeScalars
-                .filter { !CharacterSet.whitespacesAndNewlines.contains($0) }
-                .map { Character($0) }
-            let str = String(compact).uppercased()
-
-            guard str.hasPrefix(expectedPrefix) else {
-                continue
-            }
-
-            let hexData = String(str.dropFirst(expectedPrefix.count))
-            if let bytes = Hex.decode(hexData) {
-                return bytes
-            }
-        }
-
-        return nil
-    }
-
-    private static func decodeAdapterVoltage(lines: [String]) -> Double? {
+    /// `14.2V` → 14.2; `?` or anything else → nil.
+    public static func decodeAdapterVoltage(lines: [String]) -> Double? {
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            if trimmed == "?" || trimmed.isEmpty {
-                return nil
-            }
-            if trimmed.hasSuffix("V") {
-                let numStr = String(trimmed.dropLast()).trimmingCharacters(in: .whitespaces)
-                if let val = Double(numStr) {
-                    return val
-                }
+            if trimmed.hasSuffix("V"), let v = Double(trimmed.dropLast().trimmingCharacters(in: .whitespaces)) {
+                return v
             }
         }
         return nil
     }
 
-    private static func decodePidValue(pidHex: String, data: [UInt8]) -> Double? {
-        switch pidHex {
-        case "04": // ENGINE_LOAD: A * 100 / 255
-            guard data.count >= 1 else { return nil }
-            return (Double(data[0]) * 100.0) / 255.0
-
-        case "05": // COOLANT_TEMP: A - 40
-            guard data.count >= 1 else { return nil }
-            return Double(Int(data[0]) - 40)
-
-        case "06": // SHORT_FUEL_TRIM_B1: (A - 128) * 100 / 128
-            guard data.count >= 1 else { return nil }
-            return (Double(Int(data[0]) - 128) * 100.0) / 128.0
-
-        case "07": // LONG_FUEL_TRIM_B1: (A - 128) * 100 / 128
-            guard data.count >= 1 else { return nil }
-            return (Double(Int(data[0]) - 128) * 100.0) / 128.0
-
-        case "0A": // FUEL_PRESSURE: A * 3 (kPa)
-            guard data.count >= 1 else { return nil }
-            return Double(data[0]) * 3.0
-
-        case "0C": // RPM: (256 * A + B) / 4
-            guard data.count >= 2 else { return nil }
-            let raw = (UInt32(data[0]) << 8) | UInt32(data[1])
-            return Double(raw) / 4.0
-
-        case "0D": // SPEED: A (km/h)
-            guard data.count >= 1 else { return nil }
-            return Double(data[0])
-
-        case "0F": // INTAKE_TEMP: A - 40
-            guard data.count >= 1 else { return nil }
-            return Double(Int(data[0]) - 40)
-
-        case "10": // MAF: (256 * A + B) / 100 (g/s)
-            guard data.count >= 2 else { return nil }
-            let raw = (UInt32(data[0]) << 8) | UInt32(data[1])
-            return Double(raw) / 100.0
-
-        case "11": // THROTTLE: A * 100 / 255
-            guard data.count >= 1 else { return nil }
-            return (Double(data[0]) * 100.0) / 255.0
-
-        case "2F": // FUEL_LEVEL: A * 100 / 255
-            guard data.count >= 1 else { return nil }
-            return (Double(data[0]) * 100.0) / 255.0
-
-        case "42": // CONTROL_MODULE_VOLTAGE: (256 * A + B) / 1000
-            guard data.count >= 2 else { return nil }
-            let raw = (UInt32(data[0]) << 8) | UInt32(data[1])
-            return Double(raw) / 1000.0
-
-        case "46": // AMBIENT_TEMP: A - 40
-            guard data.count >= 1 else { return nil }
-            return Double(Int(data[0]) - 40)
-
-        case "5C": // OIL_TEMP: A - 40
-            guard data.count >= 1 else { return nil }
-            return Double(Int(data[0]) - 40)
-
-        default:
-            return nil
+    /// Data bytes of the first line that answers `def` (`41 <pid> <data…>`).
+    static func firstPayload(_ def: ReadingDef, lines: [String]) -> [UInt8]? {
+        let prefix = "41" + def.pid
+        let hexChars = def.dataBytes * 2
+        for line in lines {
+            let compact = ObdMessages.compact(line)
+            guard compact.hasPrefix(prefix) else { continue }
+            let data = compact.dropFirst(prefix.count)
+            guard data.count >= hexChars, let bytes = ObdMessages.bytesOf(String(data.prefix(hexChars))) else { continue }
+            return bytes
         }
+        return nil
     }
 }

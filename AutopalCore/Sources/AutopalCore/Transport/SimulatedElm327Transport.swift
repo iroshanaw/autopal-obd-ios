@@ -11,6 +11,10 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
         case vacuumLeak
         case misfire
         case dropout
+        /// A car like the 3 Dec 2026 test car: no fuel level, no MAF, no VIN (all FF), 3 cylinders.
+        case noFuelLevelNoVin
+        /// Fault codes were cleared 40 km ago: few warm-ups, monitors still incomplete.
+        case codesCleared
     }
 
     public let label: String = "SimulatedElm327"
@@ -26,6 +30,7 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
     private let linkContinuation: AsyncStream<LinkState>.Continuation
 
     private var tickCount: Int = 0
+    private var headersOn = false
     private var isConnected: Bool = false
     private var isClosed: Bool = false
 
@@ -112,8 +117,8 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
             cleanCmd = String(cleanCmd.prefix(4))
         }
 
-        // Advance simulation tick on primary RPM poll
-        if cleanCmd == "010C" {
+        // Advance simulation tick on primary RPM poll (single 010C or packed FAST request carrying 0C)
+        if Self.pollsRpm(cleanCmd) {
             tickCount += 1
         }
 
@@ -131,17 +136,20 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
         }
 
         // Mode 01 Supported PIDs discovery
+        let noFuel = _scenario == .noFuelLevelNoVin
         if cleanCmd == "0100" {
             if _scenario == .ignitionOff {
                 return ("UNABLE TO CONNECT", false)
             }
-            return ("4100BE3FA813", false)
+            let bitmap = noFuel ? "BE3EA813" : "BE3FA813"
+            // With headers on (ATH1) the engine answers as 7E8 with the CAN length byte
+            return (headersOn ? "7E8064100" + bitmap : "4100" + bitmap, false)
         }
         if cleanCmd == "0120" {
-            return ("41209007B015", false)
+            return (noFuel ? "41209005B015" : "41209007B015", false)
         }
         if cleanCmd == "0140" {
-            return ("4140FED08000", false)
+            return (noFuel ? "41405ADC8000" : "4140FED08000", false)
         }
         if cleanCmd == "0160" {
             return ("NO DATA", false)
@@ -151,6 +159,10 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
         if cleanCmd == "0902" {
             if _scenario == .ignitionOff {
                 return ("NO DATA", false)
+            }
+            if noFuel {
+                // VIN not programmed: 17 x FF (counts as absent)
+                return (Self.multiFrame([0x49, 0x02, 0x01] + [UInt8](repeating: 0xFF, count: 17)), false)
             }
             // Multi-frame CAN format for 1HGCM82633A004352
             return ("014\r0:490201314847\r1:434D3832363333\r2:41303034333532", false)
@@ -164,6 +176,10 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
             if _scenario == .misfire {
                 // MIL on, 1 DTC, spark engine, misfire monitor active/incomplete
                 return ("41018107E501", false)
+            }
+            if _scenario == .codesCleared {
+                // MIL off, 0 DTCs; catalyst, O2 sensor and O2 heater still incomplete
+                return ("41010007E161", false)
             }
             // MIL off, 0 DTCs, spark engine, all complete
             return ("41010007E500", false)
@@ -193,14 +209,53 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
             return ("UNABLE TO CONNECT", false)
         }
 
+        // Mode 0A: permanent codes
+        if cleanCmd == "0A" {
+            return ("4A00", false)
+        }
+        if cleanCmd.hasPrefix("09") {
+            return (handleMode09(cleanCmd), false)
+        }
+        if cleanCmd.hasPrefix("06") {
+            return (handleMode06(cleanCmd), false)
+        }
+        if cleanCmd.hasPrefix("02") {
+            return (handleMode02(cleanCmd), false)
+        }
+        // Packed Mode 01 request (010C0D1104): one reply carrying every PID
+        if cleanCmd.hasPrefix("01"), cleanCmd.count > 5, cleanCmd.count % 2 == 0 {
+            return (handlePacked(cleanCmd), false)
+        }
+
         // Mode 01 Telemetry PIDs
         let reply = handleMode01Pid(cleanCmd)
         return (reply, false)
     }
 
+    private static func pollsRpm(_ cmd: String) -> Bool {
+        if cmd == "010C" { return true }
+        guard Discovery.isPackedRequest(cmd), cmd != "010C0D" else { return false }
+        let hex = cmd.dropFirst(2)
+        var idx = hex.startIndex
+        while idx < hex.endIndex {
+            let next = hex.index(idx, offsetBy: 2)
+            if hex[idx..<next] == "0C" { return true }
+            idx = next
+        }
+        return false
+    }
+
     private func handleAtCommand(_ cmd: String) -> String {
         switch cmd {
-        case "ATE0", "ATE1", "ATL0", "ATL1", "ATS0", "ATS1", "ATH0", "ATH1", "ATAT1", "ATAT0", "ATAT2":
+        case "ATH1":
+            headersOn = true
+            return "OK"
+        case "ATH0":
+            headersOn = false
+            return "OK"
+        case "ATIGN":
+            return _scenario == .ignitionOff ? "OFF" : "ON"
+        case "ATE0", "ATE1", "ATL0", "ATL1", "ATS0", "ATS1", "ATAT1", "ATAT0", "ATAT2":
             return "OK"
         case "ATSP0", "ATSP6", "ATSP7", "ATSP8":
             return "OK"
@@ -277,6 +332,23 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
         case "0146": // Ambient Air Temp
             return encodeTemp(pid: "46", 25.0)
 
+        // Readings added with readings.json (values from the 3 Dec 2026 scan at idle)
+        case "010B": return "410B21"        // MAP 33 kPa
+        case "010E": return "410E82"        // timing 1 °
+        case "011F": return "411F0241"      // run time 577 s
+        case "0121": return "41210000"      // distance with MIL on
+        case "0130": return _scenario == .codesCleared ? "413003" : "4130FF"     // warm-ups since clear
+        case "0131": return _scenario == .codesCleared ? "41310028" : "41311EFE" // km since clear: 40 / 7934
+        case "0133": return "41335C"        // barometric 92 kPa
+        case "013C": return "413C135D"      // catalyst B1S1 455.7 °C
+        case "013E": return "413E0846"      // catalyst B1S2 171.8 °C
+        case "0144": return "41448000"      // commanded λ 1.0
+        case "0145": return "414500"        // relative throttle
+        case "0149": return "414929"        // pedal
+        case "014D": return "414D0000"      // time with MIL on
+        case "014E": return _scenario == .codesCleared ? "414E003C" : "414E4F80" // minutes since clear
+        case "0151": return "415101"        // fuel type: petrol
+
         default:
             return "NO DATA"
         }
@@ -286,7 +358,7 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
 
     private func computeRpm(t: Double) -> Double {
         switch _scenario {
-        case .normal, .overheat, .chargingFault, .vacuumLeak, .dropout:
+        case .normal, .overheat, .chargingFault, .vacuumLeak, .dropout, .noFuelLevelNoVin, .codesCleared:
             // Warm idle: the demo car is parked so the health check can run in every scenario
             return 800.0 + 30.0 * sin(t * 0.25)
         case .misfire:
@@ -384,5 +456,99 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
     private func encodeFuelPressure(_ kpa: Double) -> String {
         let val = min(255, max(0, Int(kpa / 3.0)))
         return String(format: "410A%02X", val)
+    }
+
+    // MARK: - Modes 02, 06, 09 and packed requests
+
+    /// Number of cylinders the simulated car reports through Mode 06.
+    private var cylinderCount: Int { _scenario == .noFuelLevelNoVin ? 3 : 4 }
+
+    private func handleMode09(_ cmd: String) -> String {
+        switch cmd {
+        case "0900":
+            return "490054400000" // 02, 04, 06, 0A
+        case "0904":
+            let calId = Array("OBDLA-DEMO-0001".utf8) + [0]
+            return Self.multiFrame([0x49, 0x04, 0x01] + calId)
+        case "0906":
+            return Self.multiFrame([0x49, 0x06, 0x01, 0x12, 0x34, 0x56, 0x78])
+        case "090A":
+            var name = Array("ECM".utf8) + [0] + Array("-EngineControl".utf8)
+            name += [UInt8](repeating: 0, count: max(0, 20 - name.count))
+            return Self.multiFrame([0x49, 0x0A, 0x01] + name)
+        default:
+            return "NO DATA"
+        }
+    }
+
+    private func handleMode06(_ cmd: String) -> String {
+        guard cmd.count == 4, let mid = UInt8(cmd.suffix(2), radix: 16) else { return "NO DATA" }
+        switch mid {
+        case 0x00, 0x20, 0x40, 0x60:
+            return String(format: "46%02X00000001", mid) // nothing in this range, next range listed
+        case 0x80:
+            return "468000000001"
+        case 0xA0:
+            // A1 (all cylinders) plus one MID per cylinder
+            let bits = (0...cylinderCount).reduce(UInt32(0)) { $0 | (UInt32(1) << UInt32(31 - $1)) }
+            return String(format: "46A0%08X", bits)
+        case 0xA1...0xAD where Int(mid) - 0xA1 <= cylinderCount:
+            // Misfire scenario: cylinder 2 misfires (10-drive average 12, this drive 30)
+            let cylinder = Int(mid) - 0xA1
+            let misfiring = _scenario == .misfire && (cylinder == 2 || cylinder == 0)
+            let last10 = misfiring ? 12 : 0
+            let thisDrive = misfiring ? 30 : 0
+            func record(_ tid: UInt8, _ value: Int) -> [UInt8] {
+                [mid, tid, 0x24, UInt8(value >> 8), UInt8(value & 0xFF), 0x00, 0x00, 0xFF, 0xFF]
+            }
+            return Self.multiFrame([0x46] + record(0x0B, last10) + record(0x0C, thisDrive))
+        default:
+            return "NO DATA"
+        }
+    }
+
+    private func handleMode02(_ cmd: String) -> String {
+        guard cmd.count == 6, cmd.hasSuffix("00") else { return "NO DATA" }
+        let pid = String(cmd.dropFirst(2).prefix(2))
+        switch pid {
+        case "00": return "4200005E180001" // frame 0 lists 02, 04-07, 0C, 0D (+ next range)
+        case "20": return "42200000000000"
+        case "02": return _scenario == .misfire ? "4202000300" : "4202000000" // code that stored the frame
+        default:
+            let reply = handleMode01Pid("01" + pid)
+            guard reply.hasPrefix("41" + pid) else { return "NO DATA" }
+            return "42" + pid + "00" + reply.dropFirst(4)
+        }
+    }
+
+    private func handlePacked(_ cmd: String) -> String {
+        var bytes: [UInt8] = [0x41]
+        var i = cmd.index(cmd.startIndex, offsetBy: 2)
+        while i < cmd.endIndex {
+            let next = cmd.index(i, offsetBy: 2)
+            let pid = String(cmd[i..<next])
+            let reply = handleMode01Pid("01" + pid)
+            if reply.hasPrefix("41" + pid), let data = Hex.decode(String(reply.dropFirst(4))) {
+                bytes += [UInt8(pid, radix: 16) ?? 0] + data
+            }
+            i = next
+        }
+        return bytes.count > 1 ? Self.multiFrame(bytes) : "NO DATA"
+    }
+
+    /// A CAN reply as the ELM327 shows it with headers off: one line up to 7 bytes, otherwise
+    /// byte count, then `0:` (6 bytes), `1:`, `2:` … (7 bytes each).
+    static func multiFrame(_ bytes: [UInt8]) -> String {
+        if bytes.count <= 7 { return Hex.encode(bytes) }
+        var lines = [String(format: "%03X", bytes.count), "0:" + Hex.encode(bytes.prefix(6))]
+        var rest = Array(bytes.dropFirst(6))
+        var n = 1
+        while !rest.isEmpty {
+            let chunk = Array(rest.prefix(7))
+            rest.removeFirst(chunk.count)
+            lines.append(String(format: "%X:", n % 16) + Hex.encode(chunk + [UInt8](repeating: 0, count: 7 - chunk.count)))
+            n += 1
+        }
+        return lines.joined(separator: "\r")
     }
 }

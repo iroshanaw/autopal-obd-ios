@@ -52,14 +52,17 @@ public struct AlertInput: Sendable {
         stft: Double? = nil,
         ltft: Double? = nil,
         dtcsStored: [String] = [],
-        dtcsPending: [String] = []
+        dtcsPending: [String] = [],
+        fuelSourceActive: Bool = true
     ) {
         self.timestampMs = timestampMs
         self.rpm = rpm
         self.speed = speed
         self.coolant = coolant
         self.voltage = voltage
-        self.fuel = fuel
+        // CAPABILITY-MODEL §4: when Home slot 4 is not a fuel source the FUEL_* rules never run,
+        // so a car without fuel level never shows a fuel alert (same as Android `fuelSourceActive`).
+        self.fuel = fuelSourceActive ? fuel : nil
         self.stft = stft
         self.ltft = ltft
         self.dtcsStored = dtcsStored

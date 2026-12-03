@@ -1,7 +1,21 @@
 import Foundation
 @testable import AutopalCore
 
+/// Replays an `.elm` script (format: Resources/elm-sessions/README.md). Same rules as Android `FixtureTransport.kt`.
+///
+/// `legacyCompat` is for the six fixtures written before the universal-car discovery (3 Dec 2026), whose lines
+/// may not change (AGENTS.md rule 6). For them only, a command the script doesn't list is answered the way an
+/// adapter/car without that feature would answer: `?` for the new AT probes (`ATIGN`, `ATH1`, `ATH0`) and
+/// `NO DATA` for the new OBD requests (Modes 02, 06, 09, 0A, the headers-on `0100`, packed Mode 01 requests and
+/// Mode 01 PIDs outside the original 14). Any other unscripted command still fails, so "never poll an
+/// unsupported PID" stays enforced for the original readings.
+///
+/// In every non-legacy fixture, a packed Mode 01 request (`010C0D1104`) with no entry of its own is answered by
+/// joining the single-PID entries (`010C`, `010D`, …) into one reply, multi-frame when longer than 7 bytes.
 final class FixtureTransport: ObdTransport, @unchecked Sendable {
+    /// The Mode 01 readings that existed when the legacy fixtures were written, plus readiness (01).
+    static let legacyPids: Set<String> = ["01", "0C", "0D", "11", "04", "05", "0F", "42", "10", "06", "07", "0A", "2F", "46", "5C"]
+
     struct LiveEntry {
         let reply: String
         let delayMs: Int?
@@ -20,6 +34,7 @@ final class FixtureTransport: ObdTransport, @unchecked Sendable {
     let label: String = "FixtureTransport"
     let script: SessionScript
     let clock: any Clock<Duration>
+    let legacyCompat: Bool
 
     private let stream: AsyncStream<Data>
     private let continuation: AsyncStream<Data>.Continuation
@@ -34,9 +49,10 @@ final class FixtureTransport: ObdTransport, @unchecked Sendable {
     var unscriptedCommands: [String] = []
     var initMismatches: [String] = []
 
-    init(script: SessionScript, clock: any Clock<Duration>) {
+    init(script: SessionScript, clock: any Clock<Duration>, legacyCompat: Bool = false) {
         self.script = script
         self.clock = clock
+        self.legacyCompat = legacyCompat
         self.liveTable = script.liveEntries
 
         var cont: AsyncStream<Data>.Continuation!
@@ -84,14 +100,15 @@ final class FixtureTransport: ObdTransport, @unchecked Sendable {
             initIndex += 1
             await emitReply(rx)
         } else {
-            // Live table lookup
-            if var entries = liveTable[trimmedCmd], !entries.isEmpty {
+            // Live table lookup (a hinted `010C1` falls back to the `010C` entry, as on Android)
+            let key = liveKey(for: trimmedCmd)
+            if let key, var entries = liveTable[key], !entries.isEmpty {
                 let entry = entries.removeFirst()
                 if !entry.isOnce {
                     // Put back recurring entry
                     entries.append(entry)
                 }
-                liveTable[trimmedCmd] = entries
+                liveTable[key] = entries
 
                 if entry.delayMs != nil {
                     let replyToEmit = entry.reply
@@ -116,11 +133,71 @@ final class FixtureTransport: ObdTransport, @unchecked Sendable {
                 } else {
                     await emitReply(entry.reply)
                 }
+            } else if !legacyCompat, let packed = packedReply(trimmedCmd) {
+                await emitReply(packed)
+            } else if let compat = compatReply(trimmedCmd) {
+                await emitReply(compat)
             } else {
                 unscriptedCommands.append(trimmedCmd)
                 await emitReply("?")
             }
         }
+    }
+
+    private func liveKey(for cmd: String) -> String? {
+        if let entries = liveTable[cmd], !entries.isEmpty { return cmd }
+        if cmd.count == 5, cmd.hasPrefix("01"), cmd.hasSuffix("1") {
+            let base = String(cmd.dropLast())
+            if let entries = liveTable[base], !entries.isEmpty { return base }
+        }
+        return nil
+    }
+
+    /// Packed Mode 01 request built from the single-PID entries; nil if it isn't packed or an entry is missing.
+    private func packedReply(_ cmd: String) -> String? {
+        let c = cmd.uppercased()
+        guard c.hasPrefix("01"), c.count > 5, c.count % 2 == 0 else { return nil }
+        var bytes: [UInt8] = [0x41]
+        var i = c.index(c.startIndex, offsetBy: 2)
+        while i < c.endIndex {
+            let next = c.index(i, offsetBy: 2)
+            let pid = String(c[i..<next])
+            guard let entry = script.liveEntries["01" + pid]?.last?.reply else { return nil }
+            let lines = entry.replacingOccurrences(of: "\\r", with: "\r").components(separatedBy: "\r")
+                .map { $0.replacingOccurrences(of: " ", with: "").uppercased() }
+            guard let line = lines.first(where: { $0.hasPrefix("41" + pid) }),
+                  let data = Hex.decode(String(line.dropFirst(4))), let pidByte = UInt8(pid, radix: 16) else { return nil }
+            bytes += [pidByte] + data
+            i = next
+        }
+        if bytes.count <= 7 { return Hex.encode(bytes) }
+        // ISO-TP as the ELM327 shows it with headers off: byte count, then 0: (6 bytes), 1:, 2: … (7 bytes each)
+        var lines = [String(format: "%03X", bytes.count), "0:" + Hex.encode(bytes.prefix(6))]
+        var rest = Array(bytes.dropFirst(6))
+        var n = 1
+        while !rest.isEmpty {
+            let chunk = Array(rest.prefix(7))
+            rest.removeFirst(chunk.count)
+            lines.append(String(format: "%X:", n % 16) + Hex.encode(chunk))
+            n += 1
+        }
+        return lines.joined(separator: "\\r")
+    }
+
+    /// Replies for commands added after a legacy fixture was written (see the type comment).
+    private func compatReply(_ cmd: String) -> String? {
+        guard legacyCompat else { return nil }
+        let c = cmd.uppercased()
+        if ["ATIGN", "ATH1", "ATH0"].contains(c) { return "?" }
+        if c.hasPrefix("AT") { return nil }
+        let service = String(c.prefix(2))
+        if ["02", "06", "09", "0A"].contains(service) { return "NO DATA" }
+        if service == "01" {
+            let base = c.count == 5 ? String(c.dropLast()) : c
+            if base == "0100" || base.count > 4 { return "NO DATA" }
+            if !Self.legacyPids.contains(String(base.dropFirst(2))) { return "NO DATA" }
+        }
+        return nil
     }
 
     private func emitReply(_ rawReply: String) async {

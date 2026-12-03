@@ -112,7 +112,7 @@ public struct AdapterSetupView: View {
                 .font(.caption.bold())
                 .foregroundStyle(AutopalTokens.inkMuted)
             
-            AdapterPickerView { adapter in
+            AdapterPickerView(autoConnectSingleVerified: !isConnected) { adapter in
                 appModel.connect(to: adapter)
             }
             
@@ -170,6 +170,8 @@ public struct AdapterSetupView: View {
                 scenarioButton(title: "Charging System Fault", subtitle: "Alternator drops to 11.6 V", scenario: .chargingFault)
                 scenarioButton(title: "Vacuum Intake Leak", subtitle: "Total fuel trim elevates to +26%", scenario: .vacuumLeak)
                 scenarioButton(title: "Cylinder Misfire", subtitle: "Fault code P0300 stored in ECU", scenario: .misfire)
+                scenarioButton(title: "No fuel level, no VIN", subtitle: "Slot 4 adapts to intake air, 3-cyl misfires, fingerprint ID", scenario: .noFuelLevelNoVin)
+                scenarioButton(title: "Codes cleared recently", subtitle: "Cleared 40 km ago with incomplete emissions monitors", scenario: .codesCleared)
                 scenarioButton(title: "Engine Off at Rest", subtitle: "Ignition off, resting battery 12.4 V", scenario: .ignitionOff)
                 scenarioButton(title: "Link Dropout", subtitle: "Simulates connection loss after 5 cycles", scenario: .dropout)
             }

@@ -89,6 +89,12 @@ public actor TrafficLog {
         entries.append(Entry(timestampMs: ts, kind: .info, message: "Unsolicited reply dropped: \(escaped)"))
     }
 
+    /// Free-text INFO line, for example `REFUSED 04 (…)` or `MULTI-PID OFF after …`.
+    public func logInfo(_ text: String) {
+        let ts = timeProvider()
+        entries.append(Entry(timestampMs: ts, kind: .info, message: text))
+    }
+
     public func getEntries() -> [Entry] {
         entries
     }

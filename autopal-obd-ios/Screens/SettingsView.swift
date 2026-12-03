@@ -184,12 +184,14 @@ public struct SettingsView: View {
                 Text(appModel.settingsStore.vehicleName)
                     .font(.headline)
                     .foregroundStyle(AutopalTokens.ink)
-                // Design: "2025 · 1.0 L petrol · VIN read"
+                let vinStatus = appModel.vehicleStore.vin != nil
+                    ? "VIN read"
+                    : (appModel.vehicleStore.capabilities != nil ? "No VIN" : "")
                 let details = [
                     appModel.settingsStore.vehicleYear,
                     appModel.settingsStore.vehicleEngine,
                     appModel.settingsStore.fuelType.lowercased(),
-                    appModel.vehicleStore.vin != nil ? "VIN read" : ""
+                    vinStatus
                 ]
                     .filter { !$0.isEmpty }
                     .joined(separator: " · ")

@@ -68,8 +68,10 @@ public struct DriveLiveActivity: Widget {
                                         .font(.caption2.weight(.medium))
                                         .foregroundStyle(AutopalTokens.ink)
                                 }
-                                if let f = context.state.fuelLevel {
-                                    Label("\(Int(f))%", systemImage: "fuelpump.fill")
+                                if let slot4Title = context.state.slot4Title, context.state.slot4Id != nil {
+                                    let valueText = formattedSlot4Value(context.state) ?? "—"
+                                    Label(context.state.slot4IsFuel ? valueText : "\(slot4Title) \(valueText)",
+                                          systemImage: slot4SystemImage(context.state.slot4Id))
                                         .font(.caption2.weight(.medium))
                                         .foregroundStyle(AutopalTokens.ink)
                                 }
@@ -292,19 +294,23 @@ private struct LockScreenLiveActivityView: View {
                     }
                 }
 
-                // Fuel Level
-                HStack(spacing: 4) {
-                    Image(systemName: "fuelpump.fill")
-                        .font(.caption)
-                        .foregroundStyle(AutopalTokens.inkMuted)
-                    if let f = context.state.fuelLevel {
-                        Text("\(Int(f))%")
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(AutopalTokens.ink)
-                    } else {
-                        Text("—")
-                            .font(.subheadline.weight(.semibold))
+                // Slot 4 (Fuel or substitute such as Intake air / Outside)
+                if let slot4Title = context.state.slot4Title, context.state.slot4Id != nil {
+                    HStack(spacing: 4) {
+                        Image(systemName: slot4SystemImage(context.state.slot4Id))
+                            .font(.caption)
                             .foregroundStyle(AutopalTokens.inkMuted)
+                        if let valText = formattedSlot4Value(context.state) {
+                            Text(context.state.slot4IsFuel ? valText : "\(slot4Title) \(valText)")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(AutopalTokens.ink)
+                                .lineLimit(1)
+                        } else {
+                            Text(context.state.slot4IsFuel ? "—" : "\(slot4Title) —")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AutopalTokens.inkMuted)
+                                .lineLimit(1)
+                        }
                     }
                 }
 
@@ -336,9 +342,30 @@ private func severityContainer(_ severity: String) -> Color {
     }
 }
 
+private func slot4SystemImage(_ slot4Id: String?) -> String {
+    switch slot4Id {
+    case "fuel_level": return "fuelpump.fill"
+    case "intake_air": return "wind"
+    case "ambient": return "sun.max.fill"
+    default: return "gauge.with.needle"
+    }
+}
+
+private func formattedSlot4Value(_ state: DriveActivityAttributes.ContentState) -> String? {
+    guard let value = state.slot4Value ?? (state.slot4IsFuel ? state.fuelLevel : nil) else { return nil }
+    switch state.slot4Id {
+    case "fuel_level":
+        return "\(Int(value.rounded()))%"
+    case "intake_air", "ambient":
+        return SharedSnapshot.formatTemperature(value)
+    default:
+        return String(format: "%.0f %@", value, state.slot4Unit ?? "").trimmingCharacters(in: .whitespaces)
+    }
+}
+
 // MARK: - Previews (UI_DESIGN-iOS §8)
 
-#Preview("Lock Screen · Healthy", as: .content, using: DriveActivityAttributes(vehicleName: "Toyota Wigo", vehicleEngine: "1KR-VE 1.0L")) {
+#Preview("Lock Screen · Healthy", as: .content, using: DriveActivityAttributes(vehicleName: "My car", vehicleEngine: "")) {
     DriveLiveActivity()
 } contentStates: {
     DriveActivityAttributes.ContentState(
@@ -348,6 +375,27 @@ private func severityContainer(_ severity: String) -> Color {
         batteryVoltage: 14.1,
         engineRpm: 1650,
         fuelLevel: 72.0,
+        slot4Id: "fuel_level",
+        slot4Title: "Fuel",
+        slot4Value: 72.0,
+        slot4Unit: "%",
+        slot4IsFuel: true,
+        alertHeadline: nil,
+        alertAdvice: nil,
+        timestamp: .now
+    )
+    DriveActivityAttributes.ContentState(
+        verdictTitle: "Healthy",
+        verdictSeverity: "healthy",
+        coolantTempC: 88.0,
+        batteryVoltage: 14.1,
+        engineRpm: 1650,
+        fuelLevel: nil,
+        slot4Id: "intake_air",
+        slot4Title: "Intake air",
+        slot4Value: 34.0,
+        slot4Unit: "C",
+        slot4IsFuel: false,
         alertHeadline: nil,
         alertAdvice: nil,
         timestamp: .now
@@ -359,6 +407,11 @@ private func severityContainer(_ severity: String) -> Color {
         batteryVoltage: 13.8,
         engineRpm: 2100,
         fuelLevel: 65.0,
+        slot4Id: "fuel_level",
+        slot4Title: "Fuel",
+        slot4Value: 65.0,
+        slot4Unit: "%",
+        slot4IsFuel: true,
         alertHeadline: "Coolant hot · 114 °C",
         alertAdvice: "Ease off and switch the A/C off",
         timestamp: .now

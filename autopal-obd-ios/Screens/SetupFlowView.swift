@@ -28,7 +28,9 @@ public struct SetupFlowView: View {
 
     private static let fuelTypes = ["Petrol", "Diesel", "Hybrid"]
 
-    public init() {}
+    public init(initialStep: SetupStep = .welcome) {
+        self._step = State(initialValue: initialStep)
+    }
 
     public var body: some View {
         NavigationStack {
@@ -43,6 +45,7 @@ public struct SetupFlowView: View {
                     case .car: carStep
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(AutopalTokens.Spacing.s4)
             }
             .background(AutopalTokens.bg)
@@ -94,11 +97,12 @@ public struct SetupFlowView: View {
             bodyText("Obdla reads your engine through a small adapter in the car's OBD port.")
 
             VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-                featureRow("gauge.with.needle", "Live gauges", "Engine, coolant, battery, fuel")
+                featureRow("gauge.with.needle", "Live gauges", "Engine, coolant, battery, and more")
                 featureRow("exclamationmark.triangle", "Fault codes in plain words", "What the check-engine light means")
-                featureRow("bell", "Warnings before damage", "Overheating, charging, low fuel")
+                featureRow("bell", "Warnings before damage", "Overheating, charging, fault codes")
             }
             .padding(AutopalTokens.Spacing.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(AutopalTokens.surface)
             .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
 
@@ -123,6 +127,7 @@ public struct SetupFlowView: View {
                 numberedStep(3, "Switch the ignition on", "Engine running is best. Park somewhere safe.")
             }
             .padding(AutopalTokens.Spacing.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(AutopalTokens.surface)
             .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
 
@@ -151,7 +156,7 @@ public struct SetupFlowView: View {
             title("Choose your adapter")
             bodyText("Keep the ignition on, and make sure no other phone is connected to the adapter.")
             // Creating the scanner here shows the iOS Bluetooth alert (only after the permission step).
-            AdapterPickerView { adapter in
+            AdapterPickerView(autoConnectSingleVerified: true) { adapter in
                 chosenAdapterName = adapter.name
                 sawProgress = false
                 connectStartedAt = Date()
@@ -195,6 +200,7 @@ public struct SetupFlowView: View {
                         progressRow("Reading car data", done: phase == .live, running: carAnswering && phase != .live)
                     }
                     .padding(AutopalTokens.Spacing.s3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .background(AutopalTokens.surface)
                     .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
                 }
@@ -239,6 +245,19 @@ public struct SetupFlowView: View {
                 Label("VIN read", systemImage: "checkmark.circle.fill")
                     .font(.footnote)
                     .foregroundStyle(AutopalTokens.primary)
+            } else {
+                HStack(alignment: .top, spacing: AutopalTokens.Spacing.s2) {
+                    Image(systemName: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                    Text("This car doesn't report a VIN. Give it a name so Obdla recognises it next time.")
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                }
+                .padding(AutopalTokens.Spacing.s3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AutopalTokens.surface)
+                .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm, style: .continuous))
             }
 
             VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
@@ -294,6 +313,11 @@ public struct SetupFlowView: View {
                 finish()
             }
         }
+        .onAppear {
+            if carName.isEmpty {
+                prepareCarStep()
+            }
+        }
     }
 
     // MARK: - Actions
@@ -326,9 +350,12 @@ public struct SetupFlowView: View {
     }
 
     private func saveCar() {
-        let trimmed = carName.trimmingCharacters(in: .whitespacesAndNewlines)
-        appModel.settingsStore.vehicleName = trimmed.isEmpty ? "My car" : trimmed
-        appModel.settingsStore.fuelType = fuelType
+        appModel.settingsStore.saveCurrentCar(
+            name: carName,
+            fuelType: fuelType,
+            fingerprint: appModel.vehicleStore.capabilities?.fingerprint,
+            vin: appModel.vehicleStore.vin
+        )
     }
 
     private func finish() {

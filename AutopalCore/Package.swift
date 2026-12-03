@@ -17,7 +17,13 @@ let package = Package(
         .target(
             name: "AutopalCore",
             dependencies: [],
-            path: "Sources/AutopalCore"
+            path: "Sources/AutopalCore",
+            // Shared with Android byte for byte: readings.json, ble_candidates.json, profiles/ (CAPABILITY-MODEL §3, §6, §7).
+            resources: [
+                .copy("Resources/readings.json"),
+                .copy("Resources/ble_candidates.json"),
+                .copy("Resources/profiles")
+            ]
         ),
         .testTarget(
             name: "AutopalCoreTests",

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Decodes OBD-II Diagnostic Trouble Codes (Mode 03 stored, Mode 07 pending).
+/// Decodes OBD-II Diagnostic Trouble Codes (Mode 03 stored, Mode 07 pending, Mode 0A permanent).
+/// The three modes share one layout; only the reply byte differs (43, 47, 4A).
 public enum Dtc: Sendable {
     /// Decodes a 2-byte hex string (4 characters) into a 5-character SAE DTC string (e.g. "P0133").
     /// Returns nil if the hex represents padding ("0000") or is invalid.
@@ -95,11 +96,11 @@ public enum Dtc: Sendable {
         }
 
         // In CAN multi-frame:
-        // byte 0: Mode response (0x43 or 0x47)
+        // byte 0: Mode response (0x43, 0x47 or 0x4A)
         // byte 1: DTC count
         guard payloadBytes.count >= 2 else { return [] }
         let mode = payloadBytes[0]
-        guard mode == 0x43 || mode == 0x47 else { return [] }
+        guard mode == 0x43 || mode == 0x47 || mode == 0x4A else { return [] }
 
         let count = Int(payloadBytes[1])
         var codes: [String] = []
@@ -125,7 +126,7 @@ public enum Dtc: Sendable {
                 continue
             }
             let mode = bytes[0]
-            guard mode == 0x43 || mode == 0x47 else {
+            guard mode == 0x43 || mode == 0x47 || mode == 0x4A else {
                 continue
             }
 
@@ -156,7 +157,7 @@ public enum Dtc: Sendable {
                 continue
             }
             let mode = bytes[0]
-            guard mode == 0x43 || mode == 0x47 else {
+            guard mode == 0x43 || mode == 0x47 || mode == 0x4A else {
                 continue
             }
 

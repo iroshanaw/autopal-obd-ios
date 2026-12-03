@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import AutopalCore
 
-@Suite("Replay all 6 ELM327 session fixtures", .serialized)
+@Suite("Replay every ELM327 session fixture", .serialized)
 struct AllFixturesTests {
     static func loadFixture(named name: String) -> String {
         if let url = Bundle.module.url(forResource: name, withExtension: "elm", subdirectory: "Resources/elm-sessions") ??
@@ -22,12 +22,18 @@ struct AllFixturesTests {
         fatalError("Could not load fixture resource \(name).elm")
     }
 
+    /// Written before the universal-car discovery (3 Dec 2026); replayed with `FixtureTransport`'s legacy mode.
+    static let legacyFixtures: Set<String> = [
+        "can_clone_v15_normal", "can_ble_fragmented", "ignition_off", "can_faults_multiframe", "kline_iso9141", "clone_quirks"
+    ]
+
     func runFixture(named fixtureName: String) async {
         let content = Self.loadFixture(named: fixtureName)
         let script = FixtureTransport.parse(content: content)
 
         let clock = TestClock(autoAdvanceThreshold: .milliseconds(300))
-        let transport = FixtureTransport(script: script, clock: clock)
+        let transport = FixtureTransport(script: script, clock: clock,
+                                         legacyCompat: Self.legacyFixtures.contains(fixtureName))
         let client = ObdClient(transport: transport, clock: clock)
 
         if script.cycles == 0 {
@@ -84,6 +90,11 @@ struct AllFixturesTests {
         await runFixture(named: "clone_quirks")
     }
 
+    @Test("Fixture: recorded/petrol-can11-nofuel-novin")
+    func testPetrolNoFuelNoVin() async {
+        await runFixture(named: "recorded/petrol-can11-nofuel-novin")
+    }
+
     private func assertExpectation(
         key: String,
         expectedVal: String,
@@ -121,7 +132,7 @@ struct AllFixturesTests {
         case "neverSent":
             let forbidden = expectedVal.split(separator: ",").map { String($0) }
             for cmd in forbidden {
-                let sentMatch = transport.sentCommands.contains { $0 == cmd || $0 == (cmd + "1") }
+                let sentMatch = transport.sentCommands.contains { Self.requests($0, cmd) }
                 #expect(!sentMatch, "[\(fixtureName)] Forbidden command \(cmd) was sent")
             }
 
@@ -164,8 +175,71 @@ struct AllFixturesTests {
         case "trafficContains":
             #expect(logExport.contains(expectedVal), "[\(fixtureName)] Expected traffic log to contain '\(expectedVal)'")
 
+        case "value":
+            // Format: READING_ID VALUE TOLERANCE (readings.json id, snapshot.values)
+            let parts = expectedVal.split(separator: " ").map { String($0) }
+            guard parts.count >= 3, let expVal = Double(parts[1]), let tol = Double(parts[2]) else { return }
+            let actual = snapshot.values[parts[0]]
+            #expect(actual != nil, "[\(fixtureName)] Value \(parts[0]) missing")
+            if let actual {
+                #expect(abs(actual - expVal) <= tol + 0.0001, "[\(fixtureName)] Value \(parts[0]): got \(actual), expected \(expVal) ± \(tol)")
+            }
+
+        case "slot":
+            // Format: KIND READING_ID TITLE (title may contain spaces), e.g. "FUEL intake_air Intake air"
+            let parts = expectedVal.split(separator: " ", maxSplits: 2).map { String($0) }
+            guard parts.count == 3, let kind = SlotKind(rawValue: parts[0]) else {
+                Issue.record("[\(fixtureName)] Bad slot expectation '\(expectedVal)'")
+                return
+            }
+            let slot = snapshot.slots.first { $0.kind == kind }
+            #expect(slot?.readingId ?? "-" == parts[1], "[\(fixtureName)] Slot \(parts[0]) reading: got \(slot?.readingId ?? "-")")
+            #expect(slot?.title == parts[2], "[\(fixtureName)] Slot \(parts[0]) title: got \(slot?.title ?? "nil")")
+
+        case "notReported":
+            let expected = expectedVal.split(separator: ",").map { String($0) }
+            #expect(Set(expected).isSubset(of: Set(snapshot.notReported)), "[\(fixtureName)] notReported: expected \(expected) in \(snapshot.notReported)")
+
+        case "cylinders":
+            #expect(snapshot.capabilities?.cylinders == Int(expectedVal), "[\(fixtureName)] cylinders: got \(String(describing: snapshot.capabilities?.cylinders))")
+
+        case "ecuName":
+            #expect(snapshot.capabilities?.identity.ecuName == expectedVal, "[\(fixtureName)] ecuName: got \(snapshot.capabilities?.identity.ecuName ?? "nil")")
+
+        case "calibrationIds":
+            let expected = expectedVal.split(separator: ",").map { String($0) }
+            #expect(snapshot.capabilities?.identity.calibrationIds == expected, "[\(fixtureName)] calibrationIds: got \(snapshot.capabilities?.identity.calibrationIds ?? [])")
+
+        case "permanentDtcs":
+            let expectedList = (expectedVal == "-") ? [] : expectedVal.split(separator: ",").map { String($0) }
+            #expect(snapshot.permanentDtcs.map(Set.init) == Set(expectedList), "[\(fixtureName)] Permanent DTCs: got \(String(describing: snapshot.permanentDtcs))")
+
+        case "multiPid":
+            #expect(snapshot.capabilities?.adapter.supportsMultiPid == (expectedVal == "true"), "[\(fixtureName)] multiPid mismatch")
+
+        case "discoveryComplete":
+            #expect(snapshot.capabilities?.discoveryComplete == (expectedVal == "true"), "[\(fixtureName)] discoveryComplete mismatch")
+
+        case "allowedOnly":
+            for cmd in transport.sentCommands {
+                #expect(ServiceAllowlist.refusalReason(cmd) == nil, "[\(fixtureName)] Forbidden command \(cmd) was sent")
+            }
+
         default:
-            break
+            Issue.record("[\(fixtureName)] Unknown @expect key '\(key)'")
         }
+    }
+
+    /// True when `sent` requests `cmd`: the same command, the hinted form (`010C1`), or for a Mode 01 PID,
+    /// a packed request (`010C0D2F`) that contains it.
+    static func requests(_ sent: String, _ cmd: String) -> Bool {
+        let s = sent.uppercased(), c = cmd.uppercased()
+        if s == c || s == c + "1" { return true }
+        guard c.count == 4, c.hasPrefix("01"), Discovery.isPackedRequest(s) else { return false }
+        let pids = stride(from: 2, to: s.count, by: 2).map { i -> String in
+            let start = s.index(s.startIndex, offsetBy: i)
+            return String(s[start..<s.index(start, offsetBy: 2)])
+        }
+        return pids.contains(String(c.dropFirst(2)))
     }
 }

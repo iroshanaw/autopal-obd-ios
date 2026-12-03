@@ -10,6 +10,7 @@ public struct CheckRow: View {
         case critical
         case running
         case pending
+        case unavailable
     }
     
     public let title: String
@@ -34,7 +35,7 @@ public struct CheckRow: View {
         case .pass: return AutopalTokens.primary
         case .warning: return AutopalTokens.warning
         case .critical: return AutopalTokens.critical
-        case .running, .pending: return AutopalTokens.inkMuted
+        case .running, .pending, .unavailable: return AutopalTokens.inkMuted
         }
     }
     
@@ -43,7 +44,7 @@ public struct CheckRow: View {
         case .pass: return AutopalTokens.primaryContainer
         case .warning: return AutopalTokens.warningContainer
         case .critical: return AutopalTokens.criticalContainer
-        case .running, .pending: return AutopalTokens.surfaceHigh
+        case .running, .pending, .unavailable: return AutopalTokens.surfaceHigh
         }
     }
     
@@ -75,6 +76,10 @@ public struct CheckRow: View {
                     Circle()
                         .fill(AutopalTokens.outline)
                         .frame(width: 8, height: 8)
+                case .unavailable:
+                    Text("–")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(badgeFg)
                 }
             }
             

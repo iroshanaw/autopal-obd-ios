@@ -1,4 +1,5 @@
 @preconcurrency import ActivityKit
+import AutopalCore
 import Foundation
 import SwiftUI
 
@@ -41,7 +42,7 @@ public final class LiveActivityController {
             self.currentActivity = activity
             self.lastUpdateTime = Date()
             self.lastAlertCount = initialStore.activeAlerts.count
-            self.lastVerdictSeverity = initialStore.verdict.severity == .healthy ? "healthy" : "warning"
+            self.lastVerdictSeverity = initialStore.verdict.severity == .healthy ? "healthy" : (initialStore.verdict.severity == .critical ? "critical" : "warning")
         } catch {
             print("Failed to start Live Activity: \(error.localizedDescription)")
         }
@@ -117,13 +118,53 @@ public final class LiveActivityController {
         case .notConnected: severityStr = "notConnected"
         }
 
+        let slot4 = store.slot(for: .fuel)
+        let slot4Id: String?
+        let slot4Title: String?
+        let slot4Value: Double?
+        let slot4Unit: String?
+        let slot4IsFuel: Bool
+
+        if let slot4 {
+            if let id = slot4.readingId {
+                slot4Id = id
+                slot4Title = slot4.title
+                slot4Value = store.slotValue(slot4)
+                slot4Unit = ReadingRegistry.shared.byId(id)?.unit
+                slot4IsFuel = slot4.isFuelSource
+            } else {
+                slot4Id = nil
+                slot4Title = nil
+                slot4Value = nil
+                slot4Unit = nil
+                slot4IsFuel = false
+            }
+        } else if let fuel = store.fuelLevel {
+            slot4Id = "fuel_level"
+            slot4Title = "Fuel"
+            slot4Value = fuel
+            slot4Unit = "%"
+            slot4IsFuel = true
+        } else {
+            slot4Id = nil
+            slot4Title = nil
+            slot4Value = nil
+            slot4Unit = nil
+            slot4IsFuel = false
+        }
+
         return DriveActivityAttributes.ContentState(
             verdictTitle: store.verdict.title,
             verdictSeverity: severityStr,
             coolantTempC: store.coolantTempC,
             batteryVoltage: store.batteryVoltage,
             engineRpm: store.engineRpm,
-            fuelLevel: store.fuelLevel,
+            fuelLevel: slot4IsFuel ? slot4Value : nil,
+            slot4Id: slot4Id,
+            slot4Title: slot4Title,
+            slot4Value: slot4Value,
+            slot4Unit: slot4Unit,
+            slot4IsFuel: slot4IsFuel,
             alertHeadline: store.primaryAlert?.displayHeadline(store: store),
             alertAdvice: store.primaryAlert?.carAdvice,
             timestamp: store.lastUpdated ?? .now

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "Shared by Android and iOS; copy byte-for-byte. Known BLE UART pipes, tried in this order before the heuristic. A pipe is accepted only after ATZ returns ELM327 (docs/CAPABILITY-MODEL.md section 7).",
+  "candidates": [
+    {"name": "Vgate / IOS-VLINK", "service": "000018f0-0000-1000-8000-00805f9b34fb", "notify": "00002af0-0000-1000-8000-00805f9b34fb", "write": "00002af1-0000-1000-8000-00805f9b34fb"},
+    {"name": "Nordic UART", "service": "6e400001-b5a3-f393-e0a9-e50e24dcca9e", "notify": "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "write": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
+    {"name": "HM-10", "service": "0000ffe0-0000-1000-8000-00805f9b34fb", "notify": "0000ffe1-0000-1000-8000-00805f9b34fb", "write": "0000ffe1-0000-1000-8000-00805f9b34fb"},
+    {"name": "Microchip Transparent UART", "service": "49535343-fe7d-4ae5-8fa9-9fafd205e455", "notify": "49535343-1e4d-4bd9-ba61-23c647249616", "write": "49535343-8841-43f4-a8d4-ecbe34729bb3"}
+  ]
+}

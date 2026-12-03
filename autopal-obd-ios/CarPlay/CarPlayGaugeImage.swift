@@ -87,9 +87,16 @@ enum CarPlayGaugeImage {
 
     // MARK: - Readings → ring (ranges as the phone gauges; limits from HealthCheck)
 
-    static func coolant(_ c: Double, traits: UITraitCollection) -> UIImage {
+    static func coolant(_ c: Double, usesFahrenheit: Bool = false, traits: UITraitCollection) -> UIImage {
         let level: Level = c >= HealthCheck.coolantCriticalC ? .critical : (c >= HealthCheck.coolantWarnC ? .warning : .normal)
-        return make(fraction: (c - 40) / (130 - 40), value: "\(Int(c.rounded()))°", level: level, traits: traits)
+        let display = usesFahrenheit ? (c * 9.0 / 5.0) + 32.0 : c
+        return make(fraction: (c - 40) / (130 - 40), value: "\(Int(display.rounded()))°", level: level, traits: traits)
+    }
+
+    static func oil(_ c: Double, usesFahrenheit: Bool = false, traits: UITraitCollection) -> UIImage {
+        let level: Level = c >= 135 ? .critical : (c >= 120 ? .warning : .normal)
+        let display = usesFahrenheit ? (c * 9.0 / 5.0) + 32.0 : c
+        return make(fraction: (c - 40) / (150 - 40), value: "\(Int(display.rounded()))°", level: level, traits: traits)
     }
 
     static func battery(_ v: Double, word: String, traits: UITraitCollection) -> UIImage {
@@ -100,5 +107,20 @@ enum CarPlayGaugeImage {
     static func fuel(_ f: Double, traits: UITraitCollection) -> UIImage {
         let level: Level = f <= 7 ? .critical : (f <= 15 ? .warning : .normal)
         return make(fraction: f / 100, value: "\(Int(f.rounded()))%", level: level, traits: traits)
+    }
+
+    static func slot4(readingId: String, value: Double, usesFahrenheit: Bool = false, traits: UITraitCollection) -> UIImage {
+        switch readingId {
+        case "fuel_level":
+            return fuel(value, traits: traits)
+        case "intake_air":
+            let display = usesFahrenheit ? (value * 9.0 / 5.0) + 32.0 : value
+            return make(fraction: (value + 20) / 100.0, value: "\(Int(display.rounded()))°", level: .normal, traits: traits)
+        case "ambient":
+            let display = usesFahrenheit ? (value * 9.0 / 5.0) + 32.0 : value
+            return make(fraction: (value + 30) / 85.0, value: "\(Int(display.rounded()))°", level: .normal, traits: traits)
+        default:
+            return make(fraction: 0.5, value: "\(Int(value.rounded()))", level: .normal, traits: traits)
+        }
     }
 }

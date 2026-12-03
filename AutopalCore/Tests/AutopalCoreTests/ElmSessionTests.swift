@@ -106,4 +106,47 @@ struct ElmSessionTests {
         let tSubsequentObd = await session.timeoutFor(command: "010C")
         #expect(tSubsequentObd == .milliseconds(2500))
     }
+
+    @Test("Service allowlist refuses Mode 04, Mode 2E and adapter EEPROM writes and logs INFO REFUSED")
+    func testServiceAllowlistRefusals() async throws {
+        let clock = TestClock()
+        let transport = MockTransport()
+        let log = TrafficLog(adapter: "ELM327", transport: "BLE", device: "Sim", appVersion: "0.9.0", clock: clock)
+        let session = ElmSession(transport: transport, clock: clock, trafficLog: log)
+
+        let forbidden = ["04", "2E1001", "AT@3", "ATPP0CSV", "ATPP0CON"]
+        for cmd in forbidden {
+            do {
+                _ = try await session.send(cmd)
+                Issue.record("Expected \(cmd) to be refused")
+            } catch let error as ElmSessionError {
+                if case .refused(let refusedCmd, _) = error {
+                    #expect(refusedCmd == cmd)
+                } else {
+                    Issue.record("Unexpected ElmSessionError for \(cmd): \(error)")
+                }
+            }
+        }
+
+        // Nothing was ever written to the adapter
+        #expect(transport.writtenData.isEmpty)
+
+        let exported = await log.export(isoDate: "2026-12-03T12:00:00Z")
+        for cmd in forbidden {
+            #expect(exported.contains("INFO REFUSED \(cmd)"))
+        }
+
+        // Enhanced profiles flag opens read-only services (e.g. 22) while still refusing 04 and 2E
+        let enhancedSession = ElmSession(transport: transport, clock: clock, trafficLog: log, enhancedProfiles: true)
+        do {
+            _ = try await enhancedSession.send("04")
+            Issue.record("Expected 04 to remain refused even with enhancedProfiles")
+        } catch is ElmSessionError {}
+        do {
+            _ = try await enhancedSession.send("2E1001")
+            Issue.record("Expected 2E to remain refused even with enhancedProfiles")
+        } catch is ElmSessionError {}
+        #expect(ServiceAllowlist.refusalReason("22F190", enhancedProfiles: false) != nil)
+        #expect(ServiceAllowlist.refusalReason("22F190", enhancedProfiles: true) == nil)
+    }
 }

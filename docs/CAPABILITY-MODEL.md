@@ -78,7 +78,7 @@ Each slot is an ordered candidate list; `SlotResolver` picks the first reading t
 | 2 Coolant | `coolant` → `oil_temp` | "Coolant" / "Oil" |
 | 3 Battery | `module_voltage` (0142) → adapter `ATRV` | "Battery" (always available) |
 | 4 Fuel | `fuel_level` (012F) → profile `fuel_level` (validated, §6) → `intake_air` → `ambient` | "Fuel" / "Intake air" / "Outside" |
-"More readings" = every other supported reading in registry order, then one line **"Not reported by this car: fuel level, airflow (MAF), …"** listing the canonical readings that are missing. The test car resolves slot 4 to **Intake air**.
+A one-line note **"Not reported by this car: fuel level, airflow (MAF), …"** sits directly under the four gauges, listing the canonical readings that are missing; "More readings" = every other supported reading in registry order. The test car resolves slot 4 to **Intake air**.
 Alerts and widgets read the same slots, so a car without fuel level never shows a "Fuel" value anywhere.
 
 ## 5. Universal features (v1, standard OBD only)

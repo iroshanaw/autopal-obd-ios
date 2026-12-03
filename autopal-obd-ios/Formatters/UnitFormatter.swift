@@ -75,6 +75,31 @@ public struct UnitFormatter: Sendable {
         return includeUnit ? "\(rounded) \(temperatureUnit.label)" : "\(rounded)"
     }
     
+    /// Converts km to the selected distance unit (km or mi, following speedUnit).
+    public func convertDistance(_ km: Double) -> Double {
+        switch speedUnit {
+        case .kmh:
+            return km
+        case .mph:
+            return km * 0.621371
+        }
+    }
+
+    /// Distance unit suffix (`km` or `mi`).
+    public var distanceUnitLabel: String {
+        switch speedUnit {
+        case .kmh: return "km"
+        case .mph: return "mi"
+        }
+    }
+
+    /// Formats distance with grouping separator, e.g. "7,934 km" or "4,930 mi".
+    public func formatDistance(_ km: Double, includeUnit: Bool = true) -> String {
+        let intVal = Int(round(convertDistance(km)))
+        let text = intVal.formatted(.number.grouping(.automatic))
+        return includeUnit ? "\(text) \(distanceUnitLabel)" : text
+    }
+
     /// Converts km/h to the selected display unit.
     public func convertSpeed(_ kmh: Double) -> Double {
         switch speedUnit {

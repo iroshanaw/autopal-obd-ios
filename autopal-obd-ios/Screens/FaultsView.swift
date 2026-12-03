@@ -14,7 +14,11 @@ public struct FaultsView: View {
     private var pendingDtcs: [String] {
         appModel.vehicleStore.pendingDtcs
     }
-    
+
+    private var permanentDtcs: [String] {
+        appModel.vehicleStore.permanentDtcs ?? []
+    }
+
     private var milOn: Bool {
         appModel.vehicleStore.readiness?.milOn ?? !storedDtcs.isEmpty
     }
@@ -29,12 +33,16 @@ public struct FaultsView: View {
                         .foregroundStyle(AutopalTokens.inkMuted)
                     
                     chips
+
+                    codeHistoryView
                     
-                    if storedDtcs.isEmpty && pendingDtcs.isEmpty {
+                    if storedDtcs.isEmpty && pendingDtcs.isEmpty && permanentDtcs.isEmpty {
                         emptyFaultsCard
                     } else {
                         faultList
                     }
+
+                    misfireCountersCard
                     
                     readinessCard
                     
@@ -79,7 +87,7 @@ public struct FaultsView: View {
     }
     
     private var countChip: some View {
-        Text("\(storedDtcs.count) stored · \(pendingDtcs.count) pending")
+        Text("\(storedDtcs.count) stored · \(pendingDtcs.count) pending · \(permanentDtcs.count) permanent")
             .font(.subheadline.bold())
             .foregroundStyle(AutopalTokens.ink)
             .padding(.horizontal, AutopalTokens.Spacing.s3)
@@ -87,14 +95,61 @@ public struct FaultsView: View {
             .background(AutopalTokens.surface)
             .clipShape(Capsule())
     }
+
+    // MARK: - Code History
+
+    @ViewBuilder
+    private var codeHistoryView: some View {
+        if let hist = appModel.vehicleStore.codeHistory {
+            let fmt = appModel.settingsStore.unitFormatter
+            if hist.clearedRecently {
+                let title = hist.distanceSinceClearKm.map {
+                    "Cleared recently · \(fmt.formatDistance($0)) ago"
+                } ?? "Cleared recently"
+                let detailParts: [String] = [
+                    hist.warmupsSinceClear.map { w in
+                        hist.warmupsAtLeast255 ? "255+ warm-ups" : "\(w) warm-up\(w == 1 ? "" : "s")"
+                    },
+                    hist.incompleteMonitors.flatMap { inc in
+                        inc > 0 ? "\(inc) monitor\(inc == 1 ? "" : "s") still testing" : nil
+                    }
+                ].compactMap { $0 }
+
+                VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s1) {
+                    Label(title, systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline)
+                        .foregroundStyle(AutopalTokens.warning)
+                    Text(detailParts.isEmpty ? "Some emissions monitors are still testing." : detailParts.joined(separator: " · "))
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.ink)
+                }
+                .padding(AutopalTokens.Spacing.s4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AutopalTokens.warningContainer)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            } else if let km = hist.distanceSinceClearKm {
+                Text("Codes last cleared \(fmt.formatDistance(km)) ago")
+                    .font(.footnote)
+                    .foregroundStyle(AutopalTokens.inkMuted)
+            }
+        }
+    }
     
-    // MARK: - Fault list (stored first, then pending as INFO)
+    // MARK: - Fault list (stored, then pending as INFO, then permanent)
     
     private var faultList: some View {
         VStack(spacing: 0) {
-            let rows = storedDtcs.map { ($0, false) } + pendingDtcs.map { ($0, true) }
+            let rows: [(code: String, kind: FaultKind)] =
+                storedDtcs.map { ($0, .stored) }
+                + pendingDtcs.map { ($0, .pending) }
+                + permanentDtcs.map { ($0, .permanent) }
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                faultRow(code: row.0, isPending: row.1)
+                NavigationLink {
+                    FaultDetailView(code: row.code, kind: row.kind)
+                } label: {
+                    faultRow(code: row.code, kind: row.kind)
+                }
+                .buttonStyle(.plain)
                 if index < rows.count - 1 {
                     Divider().overlay(AutopalTokens.outline)
                 }
@@ -105,16 +160,41 @@ public struct FaultsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
     
-    private func faultRow(code: String, isPending: Bool) -> some View {
+    private func faultRow(code: String, kind: FaultKind) -> some View {
         let info = ReadingText.dtcInfo(code)
-        let tag = isPending ? "INFO" : (info.critical ? "STOP" : "SOON")
-        let title = isPending ? "\(info.name) (pending)" : info.name
+        let tag: String
+        let title: String
+        let detail: String
+        let tagForeground: Color
+        let tagBackground: Color
+
+        switch kind {
+        case .stored:
+            tag = info.critical ? "STOP" : "SOON"
+            title = info.name
+            detail = info.advice
+            tagForeground = info.critical ? AutopalTokens.onCritical : AutopalTokens.ink
+            tagBackground = info.critical ? AutopalTokens.critical : AutopalTokens.warning
+        case .pending:
+            tag = "INFO"
+            title = "\(info.name) (pending)"
+            detail = "not confirmed yet"
+            tagForeground = AutopalTokens.inkMuted
+            tagBackground = AutopalTokens.bg
+        case .permanent:
+            tag = "PERMANENT"
+            title = "\(info.name) (permanent)"
+            detail = "stays until self-checks finish"
+            tagForeground = AutopalTokens.inkMuted
+            tagBackground = AutopalTokens.surfaceHigh
+        }
+
         return HStack(spacing: AutopalTokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(AutopalTokens.ink)
-                Text("\(Text(code).bold()) · \(isPending ? "not confirmed yet" : info.advice)")
+                Text("\(Text(code).bold()) · \(detail)")
                     .font(.footnote)
                     .foregroundStyle(AutopalTokens.inkMuted)
                     .lineLimit(2)
@@ -122,13 +202,19 @@ public struct FaultsView: View {
             Spacer()
             Text(tag)
                 .font(.caption.bold())
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 10)
                 .frame(minHeight: 26)
-                .foregroundStyle(isPending ? AutopalTokens.inkMuted : (info.critical ? AutopalTokens.onPrimary : AutopalTokens.ink))
-                .background(isPending ? AutopalTokens.bg : (info.critical ? AutopalTokens.critical : AutopalTokens.warning))
+                .foregroundStyle(tagForeground)
+                .background(tagBackground)
                 .clipShape(Capsule())
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AutopalTokens.inkMuted)
         }
         .padding(.vertical, AutopalTokens.Spacing.s3)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
     
@@ -139,7 +225,7 @@ public struct FaultsView: View {
             Text("No fault codes")
                 .font(.headline)
                 .foregroundStyle(AutopalTokens.ink)
-            Text("The car reports no stored or pending codes.")
+            Text("The car reports no stored, pending or permanent codes.")
                 .font(.footnote)
                 .foregroundStyle(AutopalTokens.inkMuted)
         }
@@ -147,6 +233,67 @@ public struct FaultsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AutopalTokens.surface)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    // MARK: - Misfire Counters (Mode 06, CAPABILITY-MODEL §5)
+
+    @ViewBuilder
+    private var misfireCountersCard: some View {
+        if let misfire = appModel.vehicleStore.misfire, !misfire.cylinders.isEmpty {
+            let maxCount = max(1, misfire.cylinders.compactMap(\.last10DrivesAverage).max() ?? 1)
+            VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
+                HStack {
+                    Text("Misfire counters · last 10 drives")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                    Spacer()
+                    if let total = misfire.last10DrivesTotal {
+                        Text("Total: \(total)")
+                            .font(.caption.bold())
+                            .monospacedDigit()
+                            .foregroundStyle(total > 0 ? AutopalTokens.warning : AutopalTokens.inkMuted)
+                    }
+                }
+
+                VStack(spacing: AutopalTokens.Spacing.s2) {
+                    ForEach(misfire.cylinders, id: \.cylinder) { cyl in
+                        let avg = cyl.last10DrivesAverage
+                        let fraction = avg.map { min(1.0, max(0.0, Double($0) / Double(maxCount))) } ?? 0.0
+                        let hasMisfire = (avg ?? 0) > 0
+
+                        HStack(spacing: AutopalTokens.Spacing.s3) {
+                            Text("Cylinder \(cyl.cylinder)")
+                                .font(.body)
+                                .foregroundStyle(AutopalTokens.ink)
+                                .frame(minWidth: 88, alignment: .leading)
+
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(AutopalTokens.gaugeTrack)
+                                    if fraction > 0 {
+                                        Capsule()
+                                            .fill(hasMisfire ? AutopalTokens.warning : AutopalTokens.primary)
+                                            .frame(width: max(8, geo.size.width * fraction))
+                                    }
+                                }
+                            }
+                            .frame(height: 8)
+
+                            Text(avg.map { "\($0)" } ?? "—")
+                                .font(AutopalFont.rowValue)
+                                .foregroundStyle(hasMisfire ? AutopalTokens.warning : AutopalTokens.ink)
+                                .frame(minWidth: 32, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .padding(AutopalTokens.Spacing.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AutopalTokens.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
     }
     
     // MARK: - Readiness

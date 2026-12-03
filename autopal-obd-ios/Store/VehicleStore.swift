@@ -62,6 +62,17 @@ public final class VehicleStore {
     public var adapterVoltage: Double?
     public var lastUpdated: Date?
     public var verdict: HealthVerdict = .notConnected
+
+    // Universal-car model (docs/CAPABILITY-MODEL.md)
+    public var capabilities: VehicleCapabilities?
+    public var slots: [Slot] = []
+    public var notReported: [String] = []
+    public var values: [String: Double] = [:]
+    public var permanentDtcs: [String]?
+    public var freezeFrames: [FreezeFrame] = []
+    public var codeHistory: CodeHistory?
+    public var misfire: MisfireCounters?
+    public var ignitionOn: Bool?
     
     private let appGroupSuite: String
     private var previousVerdict: HealthVerdict = .notConnected
@@ -78,19 +89,39 @@ public final class VehicleStore {
     public var isNoEcu: Bool { phase == .noEcu }
     public var isConnected: Bool { phase != .disconnected }
     
-    public var rpm: Double? { readings["RPM"] }
+    public var rpm: Double? { readings["RPM"] ?? values["rpm"] }
     public var engineRpm: Double? { rpm }
-    public var speed: Double? { readings["SPEED"] }
-    public var coolantTemp: Double? { readings["COOLANT_TEMP"] }
+    public var speed: Double? { readings["SPEED"] ?? values["speed"] }
+    public var coolantTemp: Double? { readings["COOLANT_TEMP"] ?? values["coolant"] }
     public var coolantTempC: Double? { coolantTemp }
-    public var intakeTemp: Double? { readings["INTAKE_TEMP"] }
-    public var batteryVoltage: Double? { readings["CONTROL_MODULE_VOLTAGE"] ?? readings["ADAPTER_VOLTAGE"] ?? adapterVoltage }
-    public var fuelLevel: Double? { readings["FUEL_LEVEL"] }
-    public var engineLoad: Double? { readings["ENGINE_LOAD"] }
-    public var throttle: Double? { readings["THROTTLE"] }
-    public var stft: Double? { readings["SHORT_FUEL_TRIM_B1"] }
-    public var ltft: Double? { readings["LONG_FUEL_TRIM_B1"] }
-    public var maf: Double? { readings["MAF"] }
+    public var intakeTemp: Double? { readings["INTAKE_TEMP"] ?? values["intake_air"] }
+    public var batteryVoltage: Double? {
+        readings["CONTROL_MODULE_VOLTAGE"]
+            ?? values["module_voltage"]
+            ?? readings["ADAPTER_VOLTAGE"]
+            ?? values[adapterVoltageId]
+            ?? adapterVoltage
+    }
+    public var fuelLevel: Double? { readings["FUEL_LEVEL"] ?? values["fuel_level"] }
+    public var engineLoad: Double? { readings["ENGINE_LOAD"] ?? values["load"] }
+    public var throttle: Double? { readings["THROTTLE"] ?? values["throttle"] }
+    public var stft: Double? { readings["SHORT_FUEL_TRIM_B1"] ?? values["stft_b1"] }
+    public var ltft: Double? { readings["LONG_FUEL_TRIM_B1"] ?? values["ltft_b1"] }
+    public var maf: Double? { readings["MAF"] ?? values["maf"] }
+
+    /// Finds the connection-locked adaptive slot for `kind`, or nil before LIVE.
+    public func slot(for kind: SlotKind) -> Slot? {
+        slots.first { $0.kind == kind }
+    }
+
+    /// Current numeric value for `slot`, falling back cleanly through legacy reading keys.
+    public func slotValue(_ slot: Slot) -> Double? {
+        guard let id = slot.readingId else { return nil }
+        if let v = values[id] { return v }
+        if let legacy = PidCatalog.legacyName(forReadingId: id), let v = readings[legacy] { return v }
+        if id == adapterVoltageId { return batteryVoltage }
+        return nil
+    }
     
     /// Most critical alert currently active, if any.
     /// Same rule as Android `AlertMuteController`: "Mute" and "Driving alerts" off hide WARNINGS only.
@@ -122,6 +153,15 @@ public final class VehicleStore {
         adapterVoltage = nil
         lastUpdated = nil
         verdict = .notConnected
+        capabilities = nil
+        slots = []
+        notReported = []
+        values = [:]
+        permanentDtcs = nil
+        freezeFrames = []
+        codeHistory = nil
+        misfire = nil
+        ignitionOn = nil
     }
     
     // MARK: - Update from Core Snapshot
@@ -136,7 +176,16 @@ public final class VehicleStore {
         self.vin = snapshot.vin
         self.protocolName = snapshot.protocolId
         self.elmVersion = snapshot.adapterVersion
-        self.adapterVoltage = snapshot.readings["ADAPTER_VOLTAGE"]
+        self.adapterVoltage = snapshot.values[adapterVoltageId] ?? snapshot.readings["ADAPTER_VOLTAGE"]
+        self.capabilities = snapshot.capabilities
+        self.slots = snapshot.slots
+        self.notReported = snapshot.notReported
+        self.values = snapshot.values
+        self.permanentDtcs = snapshot.permanentDtcs
+        self.freezeFrames = snapshot.freezeFrames
+        self.codeHistory = snapshot.codeHistory
+        self.misfire = snapshot.misfire
+        self.ignitionOn = snapshot.ignitionOn
         self.lastUpdated = Date()
         
         self.verdict = computeVerdict()
@@ -151,7 +200,7 @@ public final class VehicleStore {
             return .notConnected
         }
         
-        // Critical alerts or severe DTCs
+        // Critical alerts or misfire codes
         if activeAlerts.contains(where: { $0.severity == .critical }) {
             return .stopAndCheck
         }
@@ -167,13 +216,55 @@ public final class VehicleStore {
     
     private func writeSharedSnapshot() {
         let savedVehicleName = UserDefaults(suiteName: appGroupSuite)?.string(forKey: "vehicleName") ?? SettingsStore.defaultVehicleName
+
+        let slot4 = slot(for: .fuel)
+        let slot4Id: String?
+        let slot4Title: String?
+        let slot4Value: Double?
+        let slot4Unit: String?
+        let slot4IsFuel: Bool
+
+        if let slot4 {
+            if let id = slot4.readingId {
+                slot4Id = id
+                slot4Title = slot4.title
+                slot4Value = slotValue(slot4)
+                slot4Unit = ReadingRegistry.shared.byId(id)?.unit
+                slot4IsFuel = slot4.isFuelSource
+            } else {
+                // Car has no slot 4 candidate at all: never claim "Fuel"
+                slot4Id = nil
+                slot4Title = nil
+                slot4Value = nil
+                slot4Unit = nil
+                slot4IsFuel = false
+            }
+        } else if let fuel = fuelLevel {
+            slot4Id = "fuel_level"
+            slot4Title = "Fuel"
+            slot4Value = fuel
+            slot4Unit = "%"
+            slot4IsFuel = true
+        } else {
+            slot4Id = nil
+            slot4Title = nil
+            slot4Value = nil
+            slot4Unit = nil
+            slot4IsFuel = false
+        }
+
         let snapshot = SharedSnapshot(
             vehicleName: savedVehicleName,
             verdictTitle: verdict.title,
             verdictSeverity: verdict.severity == .healthy ? "healthy" : (verdict.severity == .attention ? "warning" : (verdict.severity == .critical ? "critical" : "notConnected")),
             coolantTempC: coolantTemp,
             batteryVoltage: batteryVoltage,
-            fuelLevel: fuelLevel,
+            fuelLevel: slot4IsFuel ? slot4Value : nil,
+            slot4Id: slot4Id,
+            slot4Title: slot4Title,
+            slot4Value: slot4Value,
+            slot4Unit: slot4Unit,
+            slot4IsFuel: slot4IsFuel,
             alertHeadline: primaryAlert?.headline,
             timestamp: .now
         )

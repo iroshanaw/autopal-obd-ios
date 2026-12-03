@@ -11,6 +11,7 @@ public struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Binding var selectedTab: Int
     @State private var showingAdapterSheet = false
+    @State private var showingNotReportedSheet = false
     @State private var explainedAlert: AlertItem?
     @State private var containerWidth: CGFloat = 393
     
@@ -68,12 +69,17 @@ public struct HomeView: View {
                         Image(systemName: isConnected ? "antenna.radiowaves.left.and.right" : "antenna.radiowaves.left.and.right.slash")
                             .foregroundStyle(isConnected ? AutopalTokens.primary : AutopalTokens.inkMuted)
                     }
+                    .accessibilityLabel("Adapter")
                 }
             }
             .sheet(isPresented: $showingAdapterSheet) {
                 NavigationStack {
                     AdapterSetupView()
                 }
+            }
+            .sheet(isPresented: $showingNotReportedSheet) {
+                notReportedSheet
+                    .presentationDetents([.medium])
             }
         }
     }
@@ -89,10 +95,11 @@ public struct HomeView: View {
             if containerWidth >= 680 {
                 // Wide landscape / Unfolded Duo Landscape / iPad detail: Readings pane + Health pane side-by-side
                 HStack(alignment: .top, spacing: AutopalTokens.Spacing.s4) {
-                    // Left Pane: 2x2 Gauges + More Readings
+                    // Left Pane: 2x2 Gauges + Not Reported + More Readings
                     VStack(spacing: AutopalTokens.Spacing.s4) {
                         gaugesGrid
                         if isConnected {
+                            notReportedLine
                             moreReadingsSection
                         }
                     }
@@ -122,6 +129,7 @@ public struct HomeView: View {
                     gaugesGrid
                     
                     if isConnected {
+                        notReportedLine
                         moreReadingsSection
                     }
                 }
@@ -172,6 +180,13 @@ public struct HomeView: View {
     /// Android `healthyAdvice` wording.
     private var healthyAdvice: String {
         let store = appModel.vehicleStore
+        let hasTrim = store.capabilities?.mode01.contains("06") == true
+            || store.capabilities?.mode01.contains("07") == true
+            || store.ltft != nil
+            || store.stft != nil
+        let systemsPhrase = hasTrim
+            ? "Charging, cooling and fuel mixture normal."
+            : "Charging and cooling normal."
         switch store.verdict {
         case .serviceSoon where !store.storedDtcs.isEmpty:
             return "\(store.storedDtcs.count) fault code(s) stored · see Faults."
@@ -179,8 +194,8 @@ public struct HomeView: View {
             return "Stop when safe and check the car."
         default:
             return store.storedDtcs.isEmpty && store.pendingDtcs.isEmpty
-                ? "No fault codes. Charging, cooling and fuel mixture normal."
-                : "Charging, cooling and fuel mixture normal."
+                ? "No fault codes. \(systemsPhrase)"
+                : systemsPhrase
         }
     }
     
@@ -202,13 +217,14 @@ public struct HomeView: View {
                 .padding(.horizontal, AutopalTokens.Spacing.s1)
             
             VStack(spacing: 0) {
+                let fmt = appModel.settingsStore.unitFormatter
                 let temp = appModel.vehicleStore.coolantTempC
                 let coolingWarn = temp.map { $0 >= HealthCheck.coolantWarnC } ?? false
                 CheckRow(
                     title: "Coolant",
-                    detail: temp.map { ReadingText.coolant($0) } ?? "No reading",
-                    value: temp.map { "\(Int($0)) °C" } ?? "—",
-                    status: coolingWarn ? .warning : .pass
+                    detail: temp.map { ReadingText.coolant($0) } ?? (appModel.vehicleStore.isLive ? "Not reported by this car" : "Not connected"),
+                    value: temp.map { fmt.formatTemperature($0) } ?? "—",
+                    status: coolingWarn ? .warning : (temp == nil && appModel.vehicleStore.isLive ? .unavailable : .pass)
                 )
                 
                 Divider().padding(.leading, 54)
@@ -218,9 +234,9 @@ public struct HomeView: View {
                 let chargeWarn = batteryWord == "Not charging" || batteryWord == "Too high"
                 CheckRow(
                     title: "Battery",
-                    detail: batteryWord ?? "No reading",
+                    detail: batteryWord ?? (appModel.vehicleStore.isLive ? "Not reported by this car" : "Not connected"),
                     value: volts.map { String(format: "%.1f V", $0) } ?? "—",
-                    status: chargeWarn ? .warning : .pass
+                    status: chargeWarn ? .warning : (volts == nil && appModel.vehicleStore.isLive ? .unavailable : .pass)
                 )
                 
                 Divider().padding(.leading, 54)
@@ -329,42 +345,75 @@ public struct HomeView: View {
             columns: [GridItem(.flexible(), spacing: gridSpacing), GridItem(.flexible(), spacing: gridSpacing)],
             spacing: gridSpacing
         ) {
-            // Limits and status words are the shared ones (HealthCheck / ReadingText, same as Android).
+            // Adaptive 4 slots resolved once per connection (CAPABILITY-MODEL §4)
             let store = appModel.vehicleStore
             let fmt = appModel.settingsStore.unitFormatter
-            let overRev = 6500 * 0.92
+            let slot1 = store.slot(for: .engine)
+            let slot2 = store.slot(for: .coolant)
+            let slot3 = store.slot(for: .battery)
+            let slot4 = store.slot(for: .fuel)
 
-            // Engine
-            GaugeView(
-                title: "Engine",
-                value: store.engineRpm,
-                unit: "rpm",
-                minValue: 0,
-                maxValue: 7000,
-                warningThreshold: overRev,
-                hasRedline: true,
-                redlineStart: overRev,
-                caption: store.engineRpm.map { $0 >= overRev ? "Ease off" : "Normal" }
-            )
+            // Slot 1: Engine (RPM -> Load)
+            let redline = appModel.settingsStore.redlineRpm
+            let overRev = redline * 0.92
+            if slot1?.readingId == "load" {
+                let loadVal = store.slotValue(slot1!)
+                GaugeView(
+                    title: slot1?.title ?? "Engine",
+                    value: loadVal,
+                    unit: "%",
+                    minValue: 0,
+                    maxValue: 100,
+                    caption: loadVal.map { $0 >= 85 ? "High" : "Normal" }
+                )
+            } else {
+                let rpmVal = slot1.flatMap { $0.readingId != nil ? store.slotValue($0) : nil } ?? store.engineRpm
+                let maxRpm = max(7000, ceil(redline / 1000.0) * 1000.0)
+                GaugeView(
+                    title: slot1?.title ?? "Engine",
+                    value: rpmVal,
+                    unit: "rpm",
+                    minValue: 0,
+                    maxValue: maxRpm,
+                    warningThreshold: overRev,
+                    hasRedline: true,
+                    redlineStart: overRev,
+                    caption: rpmVal.map { $0 >= overRev ? "Ease off" : "Normal" }
+                )
+            }
 
-            // Coolant
-            let coolant = store.coolantTempC
-            GaugeView(
-                title: "Coolant",
-                value: coolant.map { fmt.convertTemperature($0) },
-                unit: appModel.settingsStore.temperatureUnit.label,
-                minValue: fmt.convertTemperature(40),
-                maxValue: fmt.convertTemperature(130),
-                warningThreshold: fmt.convertTemperature(HealthCheck.coolantWarnC),
-                criticalThreshold: fmt.convertTemperature(HealthCheck.coolantCriticalC),
-                caption: coolant.map { ReadingText.coolant($0) }
-            )
+            // Slot 2: Coolant (Coolant -> Oil)
+            if slot2?.readingId == "oil_temp" {
+                let oilVal = store.slotValue(slot2!)
+                GaugeView(
+                    title: slot2?.title ?? "Oil",
+                    value: oilVal.map { fmt.convertTemperature($0) },
+                    unit: appModel.settingsStore.temperatureUnit.label,
+                    minValue: fmt.convertTemperature(40),
+                    maxValue: fmt.convertTemperature(150),
+                    warningThreshold: fmt.convertTemperature(120),
+                    criticalThreshold: fmt.convertTemperature(135),
+                    caption: oilVal.map { $0 >= 120 ? "Hot" : ($0 < 70 ? "Warming up" : "Normal") }
+                )
+            } else {
+                let coolant = slot2.flatMap { $0.readingId != nil ? store.slotValue($0) : nil } ?? store.coolantTempC
+                GaugeView(
+                    title: slot2?.title ?? "Coolant",
+                    value: coolant.map { fmt.convertTemperature($0) },
+                    unit: appModel.settingsStore.temperatureUnit.label,
+                    minValue: fmt.convertTemperature(40),
+                    maxValue: fmt.convertTemperature(130),
+                    warningThreshold: fmt.convertTemperature(HealthCheck.coolantWarnC),
+                    criticalThreshold: fmt.convertTemperature(HealthCheck.coolantCriticalC),
+                    caption: coolant.map { ReadingText.coolant($0) }
+                )
+            }
 
-            // Battery
-            let volts = store.batteryVoltage
+            // Slot 3: Battery (Module voltage -> Adapter ATRV)
+            let volts = slot3.flatMap { store.slotValue($0) } ?? store.batteryVoltage
             let running = (store.engineRpm ?? 0) > HealthCheck.engineRunningRpm
             GaugeView(
-                title: "Battery",
+                title: slot3?.title ?? "Battery",
                 value: volts,
                 unit: "V",
                 minValue: 10.0,
@@ -375,42 +424,193 @@ public struct HomeView: View {
                 caption: volts.map { ReadingText.battery($0, rpm: store.engineRpm) }
             )
 
-            // Fuel
-            let fuel = store.fuelLevel
-            GaugeView(
-                title: "Fuel",
-                value: fuel,
-                unit: "%",
-                minValue: 0,
-                maxValue: 100,
-                warningThreshold: 15,
-                criticalThreshold: 7,
-                isWarningBelow: true,
-                caption: fuel.map { $0 <= 7 ? "Very low" : ($0 <= 15 ? "Low" : "Normal") }
-            )
+            // Slot 4: Fuel -> Intake air -> Outside
+            if let slot4, slot4.readingId == "intake_air" {
+                let intake = store.slotValue(slot4)
+                GaugeView(
+                    title: slot4.title,
+                    value: intake.map { fmt.convertTemperature($0) },
+                    unit: appModel.settingsStore.temperatureUnit.label,
+                    minValue: fmt.convertTemperature(-20),
+                    maxValue: fmt.convertTemperature(80),
+                    caption: intake.map { $0 >= 60 ? "Warm" : "Normal" }
+                )
+            } else if let slot4, slot4.readingId == "ambient" {
+                let ambient = store.slotValue(slot4)
+                GaugeView(
+                    title: slot4.title,
+                    value: ambient.map { fmt.convertTemperature($0) },
+                    unit: appModel.settingsStore.temperatureUnit.label,
+                    minValue: fmt.convertTemperature(-30),
+                    maxValue: fmt.convertTemperature(55),
+                    caption: ambient.map { $0 <= 3 ? "Cold" : "Normal" }
+                )
+            } else if let slot4, slot4.readingId == nil {
+                GaugeView(
+                    title: "Extra",
+                    value: nil,
+                    unit: "",
+                    minValue: 0,
+                    maxValue: 100,
+                    caption: store.isLive ? "Not reported by this car" : nil
+                )
+            } else {
+                let fuel = slot4.flatMap { store.slotValue($0) } ?? store.fuelLevel
+                GaugeView(
+                    title: slot4?.title ?? "Fuel",
+                    value: fuel,
+                    unit: "%",
+                    minValue: 0,
+                    maxValue: 100,
+                    warningThreshold: 15,
+                    criticalThreshold: 7,
+                    isWarningBelow: true,
+                    caption: fuel.map { $0 <= 7 ? "Very low" : ($0 <= 15 ? "Low" : "Normal") }
+                )
+            }
         }
     }
-    
-    // MARK: - More Readings Section
-    
-    private var moreReadingsSection: some View {
-        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
-            Text("More readings")
-                .font(.caption.bold())
-                .foregroundStyle(AutopalTokens.inkMuted)
+
+    // MARK: - Not Reported By This Car
+
+    @ViewBuilder
+    private var notReportedLine: some View {
+        let missing = appModel.vehicleStore.notReported
+        if !missing.isEmpty {
+            let names = missing.prefix(4).map(readableReadingName)
+            let suffix = missing.count > 4 ? ", and \(missing.count - 4) more" : ""
+            Button {
+                showingNotReportedSheet = true
+            } label: {
+                HStack(spacing: AutopalTokens.Spacing.s1) {
+                    Text("Not reported by this car: \(names.joined(separator: ", "))\(suffix)")
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    Image(systemName: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                }
                 .padding(.horizontal, AutopalTokens.Spacing.s1)
-            
-            // Design (both apps): Speed · Long fuel trim · Intake air
-            VStack(spacing: 0) {
-                let fmt = appModel.settingsStore.unitFormatter
-                readingRow(title: "Speed", value: appModel.vehicleStore.speed.map { fmt.formatSpeed($0) } ?? "—")
-                Divider().padding(.leading, 16)
-                readingRow(title: "Long fuel trim", value: appModel.vehicleStore.ltft.map { String(format: $0 > 0 ? "+%.1f %%" : "%.1f %%", $0) } ?? "—")
-                Divider().padding(.leading, 16)
-                readingRow(title: "Intake air", value: appModel.vehicleStore.intakeTemp.map { fmt.formatTemperature($0) } ?? "—")
             }
-            .background(AutopalTokens.surface)
-            .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityLabel("Not reported by this car: \(names.joined(separator: ", "))\(suffix)")
+            .accessibilityHint("Tap to see all readings this car does not report.")
+        }
+    }
+
+    private var notReportedSheet: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("Every car shares a different set of sensors over OBD-II. Obdla adapts to what your car actually reports instead of guessing or showing 0.")
+                        .font(.footnote)
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                }
+                Section("Not reported by this car") {
+                    ForEach(appModel.vehicleStore.notReported, id: \.self) { id in
+                        Text(ReadingRegistry.shared.byId(id)?.label ?? id)
+                            .font(.body)
+                            .foregroundStyle(AutopalTokens.ink)
+                    }
+                }
+            }
+            .navigationTitle("Unsupported readings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingNotReportedSheet = false }
+                }
+            }
+        }
+    }
+
+    private func readableReadingName(_ id: String) -> String {
+        let label = ReadingRegistry.shared.byId(id)?.label ?? id
+        switch id {
+        case "maf": return "airflow (MAF)"
+        case "map": return "manifold pressure (MAP)"
+        case "stft_b1": return "short-term fuel trim"
+        case "ltft_b1": return "long-term fuel trim"
+        default:
+            return label.prefix(1).lowercased() + label.dropFirst()
+        }
+    }
+
+    // MARK: - More Readings Section
+
+    private var supportedExtraReadings: [ReadingDef] {
+        let store = appModel.vehicleStore
+        let slotIds = Set(store.slots.compactMap(\.readingId))
+        let supportedMode01 = store.capabilities?.mode01 ?? []
+        return ReadingRegistry.shared.readings.filter { def in
+            guard def.mode == "01", !slotIds.contains(def.id) else { return false }
+            if !supportedMode01.isEmpty {
+                return supportedMode01.contains(def.pid)
+            }
+            if store.values[def.id] != nil { return true }
+            if let legacy = PidCatalog.legacyName(forReadingId: def.id), store.readings[legacy] != nil {
+                return true
+            }
+            return false
+        }
+    }
+
+    @ViewBuilder
+    private var moreReadingsSection: some View {
+        let extras = supportedExtraReadings
+        if !extras.isEmpty {
+            VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
+                Text("More readings")
+                    .font(.caption.bold())
+                    .foregroundStyle(AutopalTokens.inkMuted)
+                    .padding(.horizontal, AutopalTokens.Spacing.s1)
+
+                VStack(spacing: 0) {
+                    let fmt = appModel.settingsStore.unitFormatter
+                    ForEach(Array(extras.enumerated()), id: \.element.id) { index, def in
+                        readingRow(title: def.label, value: formattedReading(def, formatter: fmt))
+                        if index < extras.count - 1 {
+                            Divider().padding(.leading, 16)
+                        }
+                    }
+                }
+                .background(AutopalTokens.surface)
+                .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md, style: .continuous))
+            }
+        }
+    }
+
+    private func formattedReading(_ def: ReadingDef, formatter fmt: UnitFormatter) -> String {
+        let store = appModel.vehicleStore
+        let raw = store.values[def.id]
+            ?? PidCatalog.legacyName(forReadingId: def.id).flatMap { store.readings[$0] }
+        guard let val = raw else { return "—" }
+
+        if def.decode.kind == .enum {
+            return ReadingRegistry.shared.enumLabel(def.id, val) ?? "\(Int(val.rounded()))"
+        }
+        if def.decode.kind == .trimPct {
+            return String(format: val > 0 ? "+%.1f %%" : "%.1f %%", val)
+        }
+        switch def.unit {
+        case "C": return fmt.formatTemperature(val)
+        case "km/h": return fmt.formatSpeed(val)
+        case "km": return fmt.formatDistance(val)
+        case "kPa": return fmt.formatPressure(val)
+        case "V": return fmt.formatVoltage(val)
+        case "rpm": return fmt.formatRpm(val)
+        case "%": return fmt.formatPercentage(val)
+        case "g/s": return String(format: "%.1f g/s", val)
+        case "deg": return String(format: "%.1f°", val)
+        case "ratio": return String(format: "%.2f", val)
+        case "s": return "\(Int(val.rounded())) s"
+        case "min": return "\(Int(val.rounded())) min"
+        case "count":
+            return (def.id == "warmups_since_clear" && val >= 255) ? "255+" : "\(Int(val.rounded()))"
+        default:
+            return def.unit.isEmpty ? "\(Int(val.rounded()))" : "\(Int(val.rounded())) \(def.unit)"
         }
     }
     

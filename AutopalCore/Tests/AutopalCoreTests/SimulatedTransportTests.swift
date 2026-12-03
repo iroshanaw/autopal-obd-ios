@@ -185,4 +185,45 @@ struct SimulatedTransportTests {
         snapshot = await client.currentSnapshot
         #expect(snapshot.activeAlerts.contains(.coolantCritical))
     }
+
+    @Test("Scenario: noFuelLevelNoVin adapts slot 4, hashes fingerprint, detects 3 cylinders")
+    func testNoFuelLevelNoVin() async {
+        let clock = TestClock(autoAdvanceThreshold: .milliseconds(300))
+        let transport = SimulatedElm327Transport(scenario: .noFuelLevelNoVin, clock: clock)
+        let client = ObdClient(transport: transport, clock: clock)
+
+        await client.runCycles(count: 5)
+
+        let snapshot = await client.currentSnapshot
+        #expect(snapshot.phase == .live)
+        #expect(snapshot.vin == nil)
+        #expect(snapshot.slots.first { $0.kind == .fuel }?.readingId == "intake_air")
+        #expect(snapshot.slots.first { $0.kind == .fuel }?.title == "Intake air")
+        #expect(snapshot.notReported.contains("fuel_level"))
+        #expect(snapshot.notReported.contains("maf"))
+        #expect(snapshot.capabilities?.cylinders == 3)
+        #expect(snapshot.capabilities?.discoveryComplete == true)
+        #expect((snapshot.capabilities?.fingerprint?.count ?? 0) == 64)
+        #expect(!snapshot.activeAlerts.contains(.fuelLow))
+        #expect(!snapshot.activeAlerts.contains(.fuelCritical))
+    }
+
+    @Test("Scenario: codesCleared flags recent code clear and warns in HealthCheck row 2")
+    func testCodesCleared() async {
+        let clock = TestClock(autoAdvanceThreshold: .milliseconds(300))
+        let transport = SimulatedElm327Transport(scenario: .codesCleared, clock: clock)
+        let client = ObdClient(transport: transport, clock: clock)
+
+        await client.runCycles(count: 3)
+
+        let snapshot = await client.currentSnapshot
+        #expect(snapshot.phase == .live)
+        #expect(snapshot.codeHistory?.distanceSinceClearKm == 40)
+        #expect(snapshot.codeHistory?.warmupsSinceClear == 3)
+        #expect(snapshot.codeHistory?.clearedRecently == true)
+
+        let check = HealthCheck.evaluate([snapshot])
+        #expect(check.outcome(.readiness).level == .warning)
+        #expect(check.outcome(.readiness).reason == .clearedRecently)
+    }
 }

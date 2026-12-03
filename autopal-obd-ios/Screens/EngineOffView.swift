@@ -79,6 +79,7 @@ public struct EngineOffView: View {
                     }
                 }
                 .padding(AutopalTokens.Spacing.s3)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(AutopalTokens.surface)
                 .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
                 

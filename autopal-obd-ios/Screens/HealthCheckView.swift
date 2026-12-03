@@ -23,7 +23,7 @@ public struct HealthCheckView: View {
                     case .running(let progress):
                         runningCard(progress: progress)
                         // Same as Android: rows finish in order as the single progress value advances.
-                        let items = CheckItem.allCases
+                        let items = HealthCheck.rows(cylinders: appModel.vehicleStore.capabilities?.cylinders)
                         let doneCount = min(items.count, max(0, Int(progress * Double(items.count))))
                         rows(items.enumerated().map { index, item in
                             if index < doneCount {
@@ -45,7 +45,7 @@ public struct HealthCheckView: View {
                         rows(result.outcomes.map { o in
                             CheckRow(
                                 title: HealthCheckText.title(o.item),
-                                detail: HealthCheckText.detail(o),
+                                detail: HealthCheckText.detail(o, formatter: formatter),
                                 value: HealthCheckText.value(o, formatter: formatter) ?? "—",
                                 status: status(o.level)
                             )
@@ -175,21 +175,24 @@ public struct HealthCheckView: View {
         case .ok: return .pass
         case .warning: return .warning
         case .critical: return .critical
-        case .unavailable: return .pending
+        case .unavailable: return .unavailable
         }
     }
 
     private func report(result: HealthCheckResult, finishedAt: Date, wasDemo: Bool) -> String {
         var lines = ["--- Obdla Health Report ---"]
         if wasDemo { lines.append("DEMO DATA — not from a real vehicle") }
-        lines.append("Vehicle: \(appModel.settingsStore.vehicleYear) \(appModel.settingsStore.vehicleName)")
-        lines.append("VIN: \(appModel.vehicleStore.vin ?? "Unknown")")
+        let vehicleDesc = [appModel.settingsStore.vehicleYear, appModel.settingsStore.vehicleName]
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        lines.append("Vehicle: \(vehicleDesc)")
+        lines.append("VIN: \(appModel.vehicleStore.vin ?? "Not reported by this car")")
         lines.append("Checked: \(finishedAt.formatted())")
         lines.append("Result: \(HealthCheckText.verdict(result.verdict))")
         lines.append("---------------------------------")
         for o in result.outcomes {
             let value = HealthCheckText.value(o, formatter: formatter).map { " (\($0))" } ?? ""
-            lines.append("\(HealthCheckText.title(o.item)): \(HealthCheckText.level(o.level)) · \(HealthCheckText.detail(o))\(value)")
+            lines.append("\(HealthCheckText.title(o.item)): \(HealthCheckText.level(o.level)) · \(HealthCheckText.detail(o, formatter: formatter))\(value)")
         }
         lines.append("Stored codes: \(appModel.vehicleStore.storedDtcs.isEmpty ? "None" : appModel.vehicleStore.storedDtcs.joined(separator: ", "))")
         return lines.joined(separator: "\n")

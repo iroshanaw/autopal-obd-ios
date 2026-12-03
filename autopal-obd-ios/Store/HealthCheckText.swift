@@ -7,11 +7,12 @@ public enum HealthCheckText {
     public static func title(_ item: CheckItem) -> String {
         switch item {
         case .faultCodes: return "Fault codes"
-        case .readiness: return "Emissions readiness"
+        case .readiness: return "Readiness & code history"
         case .charging: return "Battery and charging"
         case .cooling: return "Cooling"
         case .fuelMixture: return "Fuel mixture"
-        case .sensors: return "Sensors live check"
+        case .sensors: return "Sensors live"
+        case .misfires: return "Misfires"
         }
     }
 
@@ -68,24 +69,56 @@ public enum HealthCheckText {
         return codes.count > 3 ? "\(names) +\(codes.count - 3)" : names
     }
 
-    public static func detail(_ o: CheckOutcome) -> String {
+    public static func detail(_ o: CheckOutcome, formatter: UnitFormatter? = nil) -> String {
         let v = o.value.map { Int($0) } ?? 0
         let t = o.total ?? 0
+        let distanceText = o.secondaryValue.map { km in
+            formatter?.formatDistance(km) ?? "\(Int(km.rounded()).formatted()) km"
+        }
         switch o.reason {
-        case .noData: return "This car doesn't report it"
+        case .noData: return "Not reported by this car"
         case .normal:
             switch o.item {
             case .faultCodes: return "No fault codes"
-            case .readiness: return "All \(t) ready for inspection"
+            case .readiness:
+                if t == 0 {
+                    if let distanceText {
+                        return "Codes last cleared \(distanceText) ago"
+                    }
+                    return "Not reported by this car"
+                }
+                if let distanceText {
+                    return "All \(t) ready · codes last cleared \(distanceText) ago"
+                }
+                return "All \(t) ready for inspection"
             case .cooling: return "Normal operating temperature"
             case .fuelMixture: return "Long-term trim within ±10 %"
             case .sensors: return "\(v) of \(t) readings responding"
             case .charging: return "Charging normally at idle"
+            case .misfires:
+                if let cyl = o.secondaryValue {
+                    return "0 in the last 10 drives · \(Int(cyl)) cylinders"
+                }
+                return "0 in the last 10 drives"
             }
         case .codesStored: return "\(codeNames(o.items)) · service soon"
         case .misfireCode: return "\(codeNames(o.items)) · stop when safe"
         case .codesPending: return "\(codeNames(o.items)) · not confirmed yet"
-        case .monitorsIncomplete: return "\(v) of \(t) ready · \(o.items.map(monitorName).joined(separator: ", ")) still testing"
+        case .monitorsIncomplete:
+            if let distanceText {
+                return "\(v) of \(t) ready · codes last cleared \(distanceText) ago"
+            }
+            return "\(v) of \(t) ready · \(o.items.map(monitorName).joined(separator: ", ")) still testing"
+        case .clearedRecently:
+            if let distanceText {
+                return "Cleared recently · \(distanceText) ago"
+            }
+            return "Codes cleared recently"
+        case .misfiresCounted:
+            if let cyl = o.secondaryValue {
+                return "\(v) in the last 10 drives · \(Int(cyl)) cylinders"
+            }
+            return "\(v) in the last 10 drives"
         case .chargingNormal: return "Charging normally at idle"
         case .chargingLow: return "Alternator may not be charging"
         case .chargingHigh: return "Charging voltage too high"
@@ -107,11 +140,14 @@ public enum HealthCheckText {
         guard let v = o.value else { return nil }
         switch o.item {
         case .faultCodes: return v == 0 ? "None" : "\(Int(v))"
-        case .readiness: return "\(Int(v))/\(o.total ?? 0)"
+        case .readiness:
+            guard let total = o.total, total > 0 else { return nil }
+            return "\(Int(v))/\(total)"
         case .charging: return String(format: "%.1f V", v)
         case .cooling: return formatter.formatTemperature(v)
         case .fuelMixture: return String(format: v > 0 ? "+%.1f %%" : "%.1f %%", v)
         case .sensors: return "\(Int(v))"
+        case .misfires: return "\(Int(v))"
         }
     }
 }

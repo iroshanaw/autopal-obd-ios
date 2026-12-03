@@ -1,10 +1,17 @@
 import Foundation
 
+/// Thrown when a request is not on the read-only `ServiceAllowlist`. Nothing was sent to the adapter.
+public enum ElmSessionError: Error, Equatable {
+    case refused(command: String, reason: String)
+}
+
 /// Manages an ELM327 command-response session over an ObdTransport.
 public actor ElmSession {
     public let transport: any ObdTransport
     public let clock: any Clock<Duration>
     public let trafficLog: TrafficLog?
+    /// Allows the manufacturer read services of enhanced profiles (CAPABILITY-MODEL §6). Off in v1.
+    public let enhancedProfiles: Bool
 
     private var incomingBuffer = Data()
     private var isListening = false
@@ -17,11 +24,13 @@ public actor ElmSession {
     public init(
         transport: any ObdTransport,
         clock: any Clock<Duration>,
-        trafficLog: TrafficLog? = nil
+        trafficLog: TrafficLog? = nil,
+        enhancedProfiles: Bool = false
     ) {
         self.transport = transport
         self.clock = clock
         self.trafficLog = trafficLog
+        self.enhancedProfiles = enhancedProfiles
     }
 
     deinit {
@@ -53,7 +62,7 @@ public actor ElmSession {
     private func isObdRequest(_ cmd: String) -> Bool {
         guard cmd.count >= 2 else { return false }
         let prefix = String(cmd.prefix(2))
-        return ["01", "02", "03", "04", "07", "09"].contains(prefix)
+        return ServiceAllowlist.standard.contains(prefix)
     }
 
     /// Starts listening to transport incoming stream if not already active.
@@ -109,7 +118,14 @@ public actor ElmSession {
     }
 
     /// Sends a command to the ELM327 adapter and awaits classified reply.
+    /// A command that is not on the read-only `ServiceAllowlist` is never written:
+    /// it is logged as `INFO REFUSED` and throws `ElmSessionError.refused`.
     public func send(_ command: String) async throws -> ElmReply {
+        if let reason = ServiceAllowlist.refusalReason(command, enhancedProfiles: enhancedProfiles) {
+            let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+            await trafficLog?.logInfo("REFUSED \(trimmed) (\(reason))")
+            throw ElmSessionError.refused(command: trimmed, reason: reason)
+        }
         ensureListening()
 
         let timeout = timeoutFor(command: command)

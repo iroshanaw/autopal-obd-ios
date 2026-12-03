@@ -160,18 +160,23 @@ private struct SystemSmallHealthView: View {
                         }
                     }
 
-                    HStack(spacing: 4) {
-                        Image(systemName: "fuelpump.fill")
-                            .font(.system(size: 9))
-                            .foregroundStyle(AutopalTokens.inkMuted)
-                        if let f = snapshot.fuelLevel {
-                            Text("\(Int(f))%")
-                                .font(AutopalFont.number(11))
-                                .foregroundStyle(AutopalTokens.ink)
-                        } else {
-                            Text("—")
-                                .font(.system(size: 11, weight: .medium))
+                    if let slot4Title = snapshot.slot4Title, snapshot.slot4Id != nil {
+                        HStack(spacing: 4) {
+                            Image(systemName: snapshot.slot4SystemImage)
+                                .font(.system(size: 9))
                                 .foregroundStyle(AutopalTokens.inkMuted)
+                            if let valueText = snapshot.formattedSlot4Value(compact: false) {
+                                Text(snapshot.slot4IsFuel ? valueText : "\(slot4Title) \(valueText)")
+                                    .font(AutopalFont.number(10))
+                                    .foregroundStyle(AutopalTokens.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            } else {
+                                Text(snapshot.slot4IsFuel ? "—" : "\(slot4Title) —")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(AutopalTokens.inkMuted)
+                                    .lineLimit(1)
+                            }
                         }
                     }
                 }
@@ -226,9 +231,15 @@ private struct LockScreenAccessoryView: View {
                     Text(String(format: "%.1f V", v))
                         .font(.caption2.weight(.semibold).monospacedDigit())
                 }
-                if let f = snapshot.fuelLevel {
-                    Text("· \(Int(f))%")
-                        .font(.caption2.weight(.semibold).monospacedDigit())
+                if let valueText = snapshot.formattedSlot4Value(compact: true) {
+                    if snapshot.slot4IsFuel {
+                        Text("· \(valueText)")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                    } else if let slot4Title = snapshot.slot4Title {
+                        Text("· \(slot4Title) \(valueText)")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .lineLimit(1)
+                    }
                 }
             }
 
@@ -247,12 +258,35 @@ private struct LockScreenAccessoryView: View {
     VehicleHealthEntry(
         date: .now,
         snapshot: SharedSnapshot(
-            vehicleName: "Toyota Wigo",
+            vehicleName: "My car",
             verdictTitle: "Healthy",
             verdictSeverity: "healthy",
             coolantTempC: 88.0,
             batteryVoltage: 14.1,
             fuelLevel: 72.0,
+            alertHeadline: nil,
+            timestamp: .now.addingTimeInterval(-300)
+        )
+    )
+}
+
+#Preview("Small · No Fuel (Intake Air)", as: .systemSmall) {
+    VehicleHealthWidget()
+} timeline: {
+    VehicleHealthEntry(
+        date: .now,
+        snapshot: SharedSnapshot(
+            vehicleName: "My car",
+            verdictTitle: "Healthy",
+            verdictSeverity: "healthy",
+            coolantTempC: 88.0,
+            batteryVoltage: 14.1,
+            fuelLevel: nil,
+            slot4Id: "intake_air",
+            slot4Title: "Intake air",
+            slot4Value: 34.0,
+            slot4Unit: "C",
+            slot4IsFuel: false,
             alertHeadline: nil,
             timestamp: .now.addingTimeInterval(-300)
         )
@@ -265,7 +299,7 @@ private struct LockScreenAccessoryView: View {
     VehicleHealthEntry(
         date: .now,
         snapshot: SharedSnapshot(
-            vehicleName: "Toyota Wigo",
+            vehicleName: "My car",
             verdictTitle: "Stop and check",
             verdictSeverity: "critical",
             coolantTempC: 114.0,
@@ -283,7 +317,7 @@ private struct LockScreenAccessoryView: View {
     VehicleHealthEntry(
         date: .now,
         snapshot: SharedSnapshot(
-            vehicleName: "Toyota Wigo",
+            vehicleName: "My car",
             verdictTitle: "Healthy",
             verdictSeverity: "healthy",
             coolantTempC: 88.0,

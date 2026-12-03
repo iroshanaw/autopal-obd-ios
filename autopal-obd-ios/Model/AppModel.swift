@@ -19,6 +19,7 @@ public final class AppModel {
     public var requestedTab: Int?
     
     private var previousPhase: ConnectionPhase = .disconnected
+    private var lastBoundFingerprint: String?
     @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     
     public init(
@@ -55,6 +56,8 @@ public final class AppModel {
     public func connectDemo(scenario: SimulatedElm327Transport.Scenario) {
         settingsStore.isDemoMode = true
         settingsStore.demoScenario = scenario
+        lastBoundFingerprint = nil
+        settingsStore.resetSessionEdits()
         Task {
             await connectionManager.connectDemo(scenario: scenario)
         }
@@ -65,6 +68,8 @@ public final class AppModel {
         settingsStore.demoScenario = scenario
         // A result from the previous scenario no longer describes this car.
         healthCheckRunner.reset()
+        lastBoundFingerprint = nil
+        settingsStore.resetSessionEdits()
         Task {
             await connectionManager.setDemoScenario(scenario)
         }
@@ -74,6 +79,8 @@ public final class AppModel {
     /// the transport picks the first adapter whose name looks like an OBD adapter.
     public func connectBle(peripheralName: String? = nil, peripheralId: UUID? = nil) {
         settingsStore.isDemoMode = false
+        lastBoundFingerprint = nil
+        settingsStore.resetSessionEdits()
         let name = peripheralName ?? settingsStore.savedAdapterName
         let id = peripheralId ?? settingsStore.savedAdapterId.flatMap { UUID(uuidString: $0) }
         Task {
@@ -91,6 +98,8 @@ public final class AppModel {
     /// Connects to a Wi-Fi OBD adapter (default 192.168.0.10:35000).
     public func connectWifi(host: String = "192.168.0.10", port: Int = 35000) {
         settingsStore.isDemoMode = false
+        lastBoundFingerprint = nil
+        settingsStore.resetSessionEdits()
         Task {
             await connectionManager.connectWifi(host: host, port: port)
         }
@@ -108,6 +117,8 @@ public final class AppModel {
     
     /// Disconnects from current adapter or simulation.
     public func disconnect() {
+        lastBoundFingerprint = nil
+        settingsStore.resetSessionEdits()
         LiveActivityController.shared.end(store: vehicleStore)
         Task {
             await connectionManager.disconnect()
@@ -128,6 +139,14 @@ public final class AppModel {
             let snapshots = connectionManager.snapshots
             for await snapshot in snapshots {
                 guard let self else { break }
+
+                // Bind saved car profile by fingerprint once discovery completes
+                if let fp = snapshot.capabilities?.fingerprint, fp != self.lastBoundFingerprint {
+                    self.lastBoundFingerprint = fp
+                    self.settingsStore.bindVehicle(fingerprint: fp, vin: snapshot.vin)
+                } else if snapshot.phase == .disconnected {
+                    self.lastBoundFingerprint = nil
+                }
                 
                 // Update main app store on MainActor
                 self.vehicleStore.update(from: snapshot)
@@ -135,8 +154,8 @@ public final class AppModel {
                 // Forward update to CarPlay template scenes
                 CarPlaySceneDelegate.shared?.update(from: self.vehicleStore)
                 
-                // Manage Live Activity lifecycle
-                if snapshot.phase == .live {
+                // Manage Live Activity lifecycle: end immediately on NO_ECU / disconnect / ATIGN = OFF
+                if snapshot.phase == .live && snapshot.ignitionOn != false {
                     if self.previousPhase != .live {
                         LiveActivityController.shared.start(
                             vehicleName: self.settingsStore.vehicleName,
@@ -146,7 +165,7 @@ public final class AppModel {
                     } else {
                         LiveActivityController.shared.update(from: self.vehicleStore)
                     }
-                } else if self.previousPhase == .live && (snapshot.phase == .noEcu || snapshot.phase == .disconnected) {
+                } else if snapshot.phase == .noEcu || snapshot.phase == .disconnected || snapshot.ignitionOn == false {
                     LiveActivityController.shared.end(store: self.vehicleStore)
                 }
                 
