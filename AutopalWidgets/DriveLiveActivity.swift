@@ -35,7 +35,7 @@ public struct DriveLiveActivity: Widget {
 
                         if let coolant = context.state.coolantTempC {
                             Text(SharedSnapshot.formatTemperature(coolant))
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(AutopalFont.number(11))
                                 .foregroundStyle(severityColor(context.state.verdictSeverity))
                         }
                     }
@@ -92,7 +92,7 @@ public struct DriveLiveActivity: Widget {
                         .frame(width: 8, height: 8)
                     if let coolant = context.state.coolantTempC {
                         Text(SharedSnapshot.formatTemperature(coolant, compact: true))
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .font(AutopalFont.number(11))
                             .foregroundStyle(severityColor(context.state.verdictSeverity))
                     }
                 }
@@ -176,7 +176,7 @@ private struct CarPlaySmallLiveActivityView: View {
                             .font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
-                        Text("--")
+                        Text("—")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
@@ -191,7 +191,7 @@ private struct CarPlaySmallLiveActivityView: View {
                             .font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
-                        Text("--")
+                        Text("—")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
@@ -270,7 +270,7 @@ private struct LockScreenLiveActivityView: View {
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
-                        Text("--")
+                        Text("—")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
@@ -286,7 +286,7 @@ private struct LockScreenLiveActivityView: View {
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
-                        Text("--")
+                        Text("—")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
@@ -302,7 +302,7 @@ private struct LockScreenLiveActivityView: View {
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
-                        Text("--")
+                        Text("—")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }

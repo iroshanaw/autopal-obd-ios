@@ -88,19 +88,15 @@ nonisolated public struct SharedSnapshot: Codable, Sendable {
     }
     
     /// Human-readable data age to satisfy "Always show data age; never imply live data in widgets".
+    /// Same words as Android `relativeAgo` and the design ("5 min ago").
     public var ageDescription: String {
-        let seconds = max(0, Int(-timestamp.timeIntervalSinceNow))
-        if seconds < 60 {
-            return "Just now"
-        } else if seconds < 3600 {
-            let mins = seconds / 60
-            return "\(mins)m ago"
-        } else if seconds < 86400 {
-            let hours = seconds / 3600
-            return "\(hours)h ago"
-        } else {
-            let days = seconds / 86400
-            return "\(days)d ago"
+        let minutes = max(0, Int(-timestamp.timeIntervalSinceNow)) / 60
+        switch minutes {
+        case ..<1: return "just now"
+        case ..<60: return "\(minutes) min ago"
+        case ..<(60 * 24): return "\(minutes / 60) h ago"
+        case ..<(60 * 48): return "yesterday"
+        default: return "\(minutes / (60 * 24)) days ago"
         }
     }
 }

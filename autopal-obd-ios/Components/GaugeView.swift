@@ -238,8 +238,7 @@ public struct GaugeView: View {
                 // Value and Unit inside arc (no numeric rolling transition per §4a)
                 VStack(spacing: 0) {
                     Text(valueText)
-                        .font(.system(size: valueFontSize, weight: .bold))
-                        .monospacedDigit()
+                        .font(AutopalFont.number(valueFontSize))
                         .foregroundStyle(textColor)
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
@@ -259,13 +258,13 @@ public struct GaugeView: View {
                     .font(.headline)
                     .foregroundStyle(AutopalTokens.ink)
                     .lineLimit(1)
-                if let caption {
-                    Text(caption)
-                        .font(.footnote)
-                        .foregroundStyle(status == .normal || status == .stale ? AutopalTokens.inkMuted : statusColor)
-                        .lineLimit(1)
-                        .animation(AutopalMotion.fast, value: status)
-                }
+                // Always reserve the status line so tiles in the grid stay the same height.
+                Text(caption ?? " ")
+                    .font(.footnote)
+                    .foregroundStyle(status == .normal || status == .stale ? AutopalTokens.inkMuted : statusColor)
+                    .lineLimit(1)
+                    .animation(AutopalMotion.fast, value: status)
+                    .accessibilityHidden(caption == nil)
             }
         }
         .padding(scale < 0.9 ? AutopalTokens.Spacing.s2 : AutopalTokens.Spacing.s3)

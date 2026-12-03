@@ -80,11 +80,13 @@ public struct VerdictCard: View {
                 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(titleOverride ?? verdict.title)
-                        .font(.title3.bold())
+                        .font(AutopalFont.verdict)
                         .foregroundStyle(AutopalTokens.ink)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
                     
                     Text(primaryAlertText ?? defaultSubtitle)
-                        .font(.subheadline)
+                        .font(.body)
                         .foregroundStyle(AutopalTokens.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     if let caption {

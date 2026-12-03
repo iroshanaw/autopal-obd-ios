@@ -134,10 +134,10 @@ private struct SystemSmallHealthView: View {
 
                     if let coolant = snapshot.coolantTempC {
                         Text(SharedSnapshot.formatTemperature(coolant))
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .font(AutopalFont.number(10))
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
-                        Text("--")
+                        Text("—")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
@@ -151,10 +151,10 @@ private struct SystemSmallHealthView: View {
                             .foregroundStyle(AutopalTokens.inkMuted)
                         if let v = snapshot.batteryVoltage {
                             Text(String(format: "%.1f V", v))
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .font(AutopalFont.number(11))
                                 .foregroundStyle(AutopalTokens.ink)
                         } else {
-                            Text("--")
+                            Text("—")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AutopalTokens.inkMuted)
                         }
@@ -166,10 +166,10 @@ private struct SystemSmallHealthView: View {
                             .foregroundStyle(AutopalTokens.inkMuted)
                         if let f = snapshot.fuelLevel {
                             Text("\(Int(f))%")
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .font(AutopalFont.number(11))
                                 .foregroundStyle(AutopalTokens.ink)
                         } else {
-                            Text("--")
+                            Text("—")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AutopalTokens.inkMuted)
                         }
@@ -192,7 +192,7 @@ private struct SystemSmallHealthView: View {
             HStack(spacing: 3) {
                 Image(systemName: "clock")
                     .font(.system(size: 8))
-                Text("Updated \(snapshot.ageDescription)")
+                Text(snapshot.ageDescription)
                     .font(.system(size: 9))
             }
             .foregroundStyle(AutopalTokens.inkMuted)
@@ -232,7 +232,7 @@ private struct LockScreenAccessoryView: View {
                 }
             }
 
-            Text("Updated \(snapshot.ageDescription)")
+            Text(snapshot.ageDescription)
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
         }

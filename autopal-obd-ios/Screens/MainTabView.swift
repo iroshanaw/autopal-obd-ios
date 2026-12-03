@@ -64,30 +64,32 @@ public struct MainTabView: View {
         TabView(selection: $selectedTab) {
             HomeView(selectedTab: $selectedTab)
                 .tabItem {
-                    Label("Home", systemImage: "gauge.with.needle.fill")
+                    Label("Home", systemImage: "gauge.with.needle")
                 }
                 .tag(0)
             
             HealthCheckView(onDetails: { selectedTab = 2 })
                 .tabItem {
-                    Label("Check", systemImage: "checklist")
+                    Label("Check", systemImage: "checkmark.circle")
                 }
                 .tag(1)
             
             FaultsView()
                 .tabItem {
-                    Label("Faults", systemImage: "exclamationmark.triangle.fill")
+                    Label("Faults", systemImage: "exclamationmark.triangle")
                 }
                 .tag(2)
                 .badge(appModel.vehicleStore.storedDtcs.count)
             
             SettingsView()
                 .tabItem {
-                    Label("Settings", systemImage: "gearshape.fill")
+                    Label("Settings", systemImage: "gearshape")
                 }
                 .tag(3)
         }
         .tint(AutopalTokens.primary)
+        // Design tab bar uses outline symbols; iOS fills tab icons unless told not to.
+        .environment(\.symbolVariants, .none)
     }
     
     // MARK: - Regular Split View (>= 840 pt: Unfolded Duo Landscape, iPad)
@@ -98,7 +100,7 @@ public struct MainTabView: View {
                 Button {
                     selectedTab = 0
                 } label: {
-                    Label("Home", systemImage: "gauge.with.needle.fill")
+                    Label("Home", systemImage: "gauge.with.needle")
                         .foregroundStyle(AutopalTokens.ink)
                 }
                 .listRowBackground(selectedTab == 0 ? AutopalTokens.primaryContainer : Color.clear)
@@ -106,7 +108,7 @@ public struct MainTabView: View {
                 Button {
                     selectedTab = 1
                 } label: {
-                    Label("Check", systemImage: "checklist")
+                    Label("Check", systemImage: "checkmark.circle")
                         .foregroundStyle(AutopalTokens.ink)
                 }
                 .listRowBackground(selectedTab == 1 ? AutopalTokens.primaryContainer : Color.clear)
@@ -115,7 +117,7 @@ public struct MainTabView: View {
                     selectedTab = 2
                 } label: {
                     HStack {
-                        Label("Faults", systemImage: "exclamationmark.triangle.fill")
+                        Label("Faults", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(AutopalTokens.ink)
                         Spacer()
                         if !appModel.vehicleStore.storedDtcs.isEmpty {
@@ -134,7 +136,7 @@ public struct MainTabView: View {
                 Button {
                     selectedTab = 3
                 } label: {
-                    Label("Settings", systemImage: "gearshape.fill")
+                    Label("Settings", systemImage: "gearshape")
                         .foregroundStyle(AutopalTokens.ink)
                 }
                 .listRowBackground(selectedTab == 3 ? AutopalTokens.primaryContainer : Color.clear)
