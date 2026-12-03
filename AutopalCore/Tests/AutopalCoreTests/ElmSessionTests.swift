@@ -66,6 +66,9 @@ struct ElmSessionTests {
         // Advance past 2.5s default timeout
         clock.advance(by: .milliseconds(2550))
 
+        // Give timeout task a moment to execute handleTimeout on ElmSession actor
+        try await Task.sleep(nanoseconds: 10_000_000)
+
         // Late reply arrives during the drain window
         transport.yieldIncoming(Data("41057B\r>".utf8))
 
@@ -98,9 +101,9 @@ struct ElmSessionTests {
         let tObdAfterAtsp0 = await session.timeoutFor(command: "0100")
         #expect(tObdAfterAtsp0 == .seconds(15))
 
-        // Once the OBD command has been tracked, timeout returns to default 2.5s
+        // Subsequent OBD command reverts to standard 2.5s timeout
         await session.recordSentCommand("0100")
-        let tNext = await session.timeoutFor(command: "010C")
-        #expect(tNext == .milliseconds(2500))
+        let tSubsequentObd = await session.timeoutFor(command: "010C")
+        #expect(tSubsequentObd == .milliseconds(2500))
     }
 }

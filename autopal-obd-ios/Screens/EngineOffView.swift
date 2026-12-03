@@ -86,7 +86,7 @@ public struct EngineOffView: View {
                 HStack(spacing: AutopalTokens.Spacing.s2) {
                     Image(systemName: "battery.100.bolt")
                         .foregroundStyle(AutopalTokens.primary)
-                    Text("Autopal stops polling when the ignition is off to protect your battery.")
+                    Text("Obdla stops polling when the ignition is off to protect your battery.")
                         .font(.caption)
                         .foregroundStyle(AutopalTokens.inkMuted)
                 }

@@ -8,8 +8,8 @@ public struct DriveLiveActivity: Widget {
 
     public var body: some WidgetConfiguration {
         ActivityConfiguration(for: DriveActivityAttributes.self) { context in
-            // Lock Screen presentation
-            LockScreenLiveActivityView(context: context)
+            // Lock Screen and CarPlay (.small supplemental family) presentation
+            DriveLiveActivityRootView(context: context)
         } dynamicIsland: { context in
             DynamicIsland {
                 // Expanded Leading
@@ -34,7 +34,7 @@ public struct DriveLiveActivity: Widget {
                             .foregroundStyle(severityColor(context.state.verdictSeverity))
 
                         if let coolant = context.state.coolantTempC {
-                            Text("\(Int(coolant)) °C")
+                            Text(SharedSnapshot.formatTemperature(coolant))
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 .foregroundStyle(severityColor(context.state.verdictSeverity))
                         }
@@ -91,7 +91,7 @@ public struct DriveLiveActivity: Widget {
                         .fill(severityColor(context.state.verdictSeverity))
                         .frame(width: 8, height: 8)
                     if let coolant = context.state.coolantTempC {
-                        Text("\(Int(coolant))°")
+                        Text(SharedSnapshot.formatTemperature(coolant, compact: true))
                             .font(.system(size: 11, weight: .bold, design: .monospaced))
                             .foregroundStyle(severityColor(context.state.verdictSeverity))
                     }
@@ -109,6 +109,97 @@ public struct DriveLiveActivity: Widget {
             }
         }
         .supplementalActivityFamilies([.small])
+    }
+}
+
+// MARK: - Activity Root View (Adapts between Lock Screen .medium and CarPlay .small)
+
+private struct DriveLiveActivityRootView: View {
+    @Environment(\.activityFamily) private var activityFamily
+    let context: ActivityViewContext<DriveActivityAttributes>
+
+    var body: some View {
+        switch activityFamily {
+        case .small:
+            CarPlaySmallLiveActivityView(context: context)
+        default:
+            LockScreenLiveActivityView(context: context)
+                .preferredColorScheme(SharedSnapshot.preferredColorScheme)
+        }
+    }
+}
+
+// MARK: - CarPlay Small Family View
+
+private struct CarPlaySmallLiveActivityView: View {
+    let context: ActivityViewContext<DriveActivityAttributes>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: "gauge.open.with.lines.needle.33percent")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(AutopalTokens.primary)
+                Text(context.attributes.vehicleName)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AutopalTokens.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text(context.state.verdictTitle.uppercased())
+                    .font(.system(size: 9, weight: .bold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(severityContainer(context.state.verdictSeverity))
+                    .foregroundStyle(severityColor(context.state.verdictSeverity))
+                    .clipShape(Capsule())
+            }
+
+            if let alert = context.state.alertHeadline {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(severityColor(context.state.verdictSeverity))
+                    Text(alert)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(severityColor(context.state.verdictSeverity))
+                        .lineLimit(1)
+                }
+            }
+
+            HStack(spacing: 10) {
+                HStack(spacing: 3) {
+                    Image(systemName: "thermometer.medium")
+                        .font(.caption2)
+                        .foregroundStyle(severityColor(context.state.verdictSeverity))
+                    if let c = context.state.coolantTempC {
+                        Text(SharedSnapshot.formatTemperature(c))
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(AutopalTokens.ink)
+                    } else {
+                        Text("--")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AutopalTokens.inkMuted)
+                    }
+                }
+
+                HStack(spacing: 3) {
+                    Image(systemName: "bolt.fill")
+                        .font(.caption2)
+                        .foregroundStyle(AutopalTokens.inkMuted)
+                    if let v = context.state.batteryVoltage {
+                        Text(String(format: "%.1f V", v))
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(AutopalTokens.ink)
+                    } else {
+                        Text("--")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AutopalTokens.inkMuted)
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .activityBackgroundTint(AutopalTokens.surface)
     }
 }
 
@@ -175,7 +266,7 @@ private struct LockScreenLiveActivityView: View {
                         .font(.caption)
                         .foregroundStyle(severityColor(context.state.verdictSeverity))
                     if let c = context.state.coolantTempC {
-                        Text("\(Int(c)) °C")
+                        Text(SharedSnapshot.formatTemperature(c))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
@@ -243,4 +334,33 @@ private func severityContainer(_ severity: String) -> Color {
     case "healthy": return AutopalTokens.primaryContainer
     default: return AutopalTokens.surfaceHigh
     }
+}
+
+// MARK: - Previews (UI_DESIGN-iOS §8)
+
+#Preview("Lock Screen · Healthy", as: .content, using: DriveActivityAttributes(vehicleName: "Toyota Wigo", vehicleEngine: "1KR-VE 1.0L")) {
+    DriveLiveActivity()
+} contentStates: {
+    DriveActivityAttributes.ContentState(
+        verdictTitle: "Healthy",
+        verdictSeverity: "healthy",
+        coolantTempC: 88.0,
+        batteryVoltage: 14.1,
+        engineRpm: 1650,
+        fuelLevel: 72.0,
+        alertHeadline: nil,
+        alertAdvice: nil,
+        timestamp: .now
+    )
+    DriveActivityAttributes.ContentState(
+        verdictTitle: "Stop and check",
+        verdictSeverity: "critical",
+        coolantTempC: 114.0,
+        batteryVoltage: 13.8,
+        engineRpm: 2100,
+        fuelLevel: 65.0,
+        alertHeadline: "Coolant hot · 114 °C",
+        alertAdvice: "Ease off and switch the A/C off",
+        timestamp: .now
+    )
 }

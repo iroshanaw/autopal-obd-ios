@@ -15,6 +15,7 @@ public actor ConnectionManager {
     private var client: ObdClient?
     private var simulatedTransport: SimulatedElm327Transport?
     private var bleTransport: BleTransport?
+    private var wifiTransport: WifiTransport?
     private var pollTask: Task<Void, Never>?
     
     // Snapshot stream for UI observation
@@ -55,9 +56,7 @@ public actor ConnectionManager {
             return
         }
         activeMode = .demo(scenario: scenario)
-        Task {
-            await transport.setScenario(scenario)
-        }
+        transport.setScenario(scenario)
     }
     
     /// Connects to a physical BLE OBD-II adapter (e.g. IOS-VLINK).
@@ -81,6 +80,27 @@ public actor ConnectionManager {
         startForwarding(from: client, transport: transport)
     }
     
+    /// Connects to a Wi-Fi OBD-II adapter (default 192.168.0.10:35000).
+    public func connectWifi(host: String = "192.168.0.10", port: Int = 35000) {
+        disconnect()
+        
+        activeMode = .wifi(host: host, port: port)
+        let transport = WifiTransport(host: host, port: port)
+        self.wifiTransport = transport
+        
+        let clock = ContinuousClock()
+        let client = ObdClient(
+            transport: transport,
+            clock: clock,
+            adapter: "ELM327",
+            transportType: "WIFI",
+            device: "\(host):\(port)"
+        )
+        self.client = client
+        
+        startForwarding(from: client, transport: transport)
+    }
+    
     /// Disconnects the current session and stops all polling.
     public func disconnect() {
         pollTask?.cancel()
@@ -92,6 +112,12 @@ public actor ConnectionManager {
             Task { await ble.close() }
             bleTransport = nil
         }
+        
+        if let wifi = wifiTransport {
+            Task { await wifi.close() }
+            wifiTransport = nil
+        }
+        
         activeMode = .disconnected
         
         // Emit disconnected snapshot
@@ -119,6 +145,7 @@ public actor ConnectionManager {
         await client?.trafficLogExport()
     }
     
+    /// Bridges the ObdClient's snapshot stream into the connection manager's external stream.
     private func startForwarding(from client: ObdClient, transport: any ObdTransport) {
         pollTask = Task { [weak self, client] in
             // Emit connecting state

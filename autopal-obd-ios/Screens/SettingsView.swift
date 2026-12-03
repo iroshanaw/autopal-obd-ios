@@ -108,7 +108,7 @@ public struct SettingsView: View {
                             .foregroundStyle(AutopalTokens.inkMuted)
                     }
                     
-                    Text("Autopal reads diagnostic OBD-II telemetry directly from your vehicle. It is designed for situational awareness and does not replace a certified mechanic.")
+                    Text("Obdla reads diagnostic OBD-II telemetry directly from your vehicle. It is designed for situational awareness and does not replace a certified mechanic.")
                         .font(.caption)
                         .foregroundStyle(AutopalTokens.inkMuted)
                 }

@@ -70,7 +70,7 @@ Each `SimulatedElm327Transport` scenario reaches its expected phase/alert in sim
 | T-iPERF-1 | 5 min LIVE on CAN car, BLE | Poll rate recorded (compare with Android SPP) |
 
 ## 5. CarPlay, Live Activity, widgets
-Use **CarPlay Simulator** (Xcode 27 Device Hub, or Additional Tools for Xcode) at small, wide and portrait car screen sizes, light and dark, with touch and with knob input. Demo mode in the app.
+Use CarPlay testing: Xcode 26.x Simulator › I/O › External Displays › CarPlay (works without the approved entitlement; Xcode 27's built-in CarPlay window is reported broken), or the CarPlay Simulator app from Additional Tools for Xcode / Device Hub with a real iPhone by USB (needs the approved entitlement), at small, wide and portrait car screen sizes, light and dark, with touch and with knob input. Demo mode in the app.
 
 | ID | Check | Pass |
 |---|---|---|

@@ -124,8 +124,8 @@ public final class LiveActivityController {
             batteryVoltage: store.batteryVoltage,
             engineRpm: store.engineRpm,
             fuelLevel: store.fuelLevel,
-            alertHeadline: store.primaryAlert?.headline,
-            alertAdvice: store.primaryAlert?.advice,
+            alertHeadline: store.primaryAlert?.displayHeadline(store: store),
+            alertAdvice: store.primaryAlert?.carAdvice,
             timestamp: store.lastUpdated ?? .now
         )
     }

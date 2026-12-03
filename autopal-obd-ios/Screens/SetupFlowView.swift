@@ -66,7 +66,7 @@ public struct SetupFlowView: View {
                 .font(.system(size: 72))
                 .foregroundStyle(AutopalTokens.primary)
             
-            Text("Welcome to Autopal")
+            Text("Welcome to Obdla")
                 .font(.largeTitle.bold())
                 .foregroundStyle(AutopalTokens.ink)
             
@@ -89,7 +89,7 @@ public struct SetupFlowView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(AutopalTokens.primary)
-                        .foregroundStyle(Color.black)
+                        .foregroundStyle(AutopalTokens.onPrimary)
                         .clipShape(Capsule())
                 }
                 
@@ -155,7 +155,7 @@ public struct SetupFlowView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(AutopalTokens.primary)
-                    .foregroundStyle(Color.black)
+                    .foregroundStyle(AutopalTokens.onPrimary)
                     .clipShape(Capsule())
             }
         }
@@ -167,7 +167,7 @@ public struct SetupFlowView: View {
                 .font(.subheadline.bold())
                 .frame(width: 26, height: 26)
                 .background(AutopalTokens.primary)
-                .foregroundStyle(Color.black)
+                .foregroundStyle(AutopalTokens.onPrimary)
                 .clipShape(Circle())
             
             VStack(alignment: .leading, spacing: 2) {
@@ -296,7 +296,7 @@ public struct SetupFlowView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(AutopalTokens.primary)
-                    .foregroundStyle(Color.black)
+                    .foregroundStyle(AutopalTokens.onPrimary)
                     .clipShape(Capsule())
             }
         }

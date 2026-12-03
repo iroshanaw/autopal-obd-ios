@@ -2,7 +2,7 @@
 
 Rule: ✅ only with a linked evidence file in `docs/evidence/`. Otherwise ⏳ in progress, ⏸ blocked / not started, ❓ unknown.
 
-Last updated: 2026-10-29
+Last updated: 2026-11-17
 
 ## Hardware facts (iOS)
 | Fact | Status | Evidence |
@@ -17,7 +17,7 @@ Last updated: 2026-10-29
 ## Platform answers
 | Question | Status |
 |---|---|
-| CarPlay driving-task entitlement for an OBD health app | ⏸ not requested |
+| CarPlay driving-task entitlement for an OBD health app | ✅ granted by Apple ([2026-11-17_phase4_carplay_entitlement_granted.md](file:///Users/iroshana/Applications%20Working/autopal-obd-ios/docs/evidence/2026-11-17_phase4_carplay_entitlement_granted.md)) |
 | Live Activity small family visible on CarPlay for our activity | ❓ verify in CarPlay Simulator |
 | iPhone Duo in Xcode Device Hub / simulator | ❓ "upcoming" per Apple at launch |
 
@@ -25,18 +25,34 @@ Last updated: 2026-10-29
 | Phase | Status | Evidence |
 |---|---|---|
 | 0 iOS BLE round trip | ⏳ in progress | Step 7 code complete: `BleTransport` + `BleUartCandidates` implemented with state restoration, candidate pipe priority, notify-before-write, chunking, and pipe verification; awaiting physical run on `IOS-VLINK` (T-iBLE-1/2) |
-| 1 AutopalCore + fixtures green | ⏳ | Steps 1–5 complete: core framing, decoders, alert rules, polling scheduler, ObdClient, 6 session fixtures & SimulatedElm327Transport (7 scenarios) green |
-| 2 Phone UI in Demo mode | ⏳ in progress | Step 6 & Step 8 complete: AppModel, VehicleStore, SettingsStore, ConnectionManager; all primary screens (Home, HealthCheck, Faults, Settings, AdapterSetup, EngineOff, TrafficLog, SetupFlow); compact TabView & regular split navigation; 0 build errors; guardrails passed |
-| 3 Real data on the Wigo | ⏸ | — |
-| 4 CarPlay entitlement requested | ⏸ | — |
-| 5 CarPlay templates in Simulator | ⏳ in progress | Step 10 code complete: `CarPlaySceneDelegate` (`CPTabBarTemplate` > `CPListTemplate` for Health & Faults, `CPAlertTemplate` for critical alerts, depth ≤ 3), `CarPlayThrottle` (10s throttle & coalescing), `Info.plist` `CPTemplateApplicationSceneSessionRoleApplication` configured; 0 build errors; guardrails passed |
-| 6 Live Activity + widget (incl. CarPlay) | ⏳ in progress | Step 9 code complete: `VehicleHealthWidget` (systemSmall & accessoryRectangular), `DriveLiveActivity` (Lock Screen, Dynamic Island, CarPlay small family), `LiveActivityController`, `SharedSnapshot` (App Group container); 0 build errors; guardrails passed |
-| 7 iPhone Duo layouts | ⏸ | — |
-| 8 TestFlight | ⏸ | — |
+| 1 AutopalCore + fixtures green | ✅ | All 46 tests across 13 suites pass in 0.071s; 0 failures. Evidence: [2026-11-04_phase1_autopalcore_fixtures_green.md](file:///Users/iroshana/Applications%20Working/autopal-obd-ios/docs/evidence/2026-11-04_phase1_autopalcore_fixtures_green.md) |
+| 2 Phone UI in Demo mode | ⏳ in progress | Step 6 & Step 8 complete: AppModel, VehicleStore, SettingsStore, ConnectionManager; all primary screens (Home, HealthCheck, Faults, Settings, AdapterSetup, EngineOff, TrafficLog, SetupFlow); compact TabView & regular split navigation; 0 build errors; guardrails passed — unverified on physical device |
+| 3 Real data on the Wigo | ⏸ | Blocked on Phase 0 physical BLE test on 2018 Toyota Wigo |
+| 4 CarPlay entitlement requested | ✅ | Granted by Apple on 2026-11-17. App ID `XC com autopal app obd` has `com.apple.developer.carplay-driving-task` enabled. Evidence: [2026-11-17_phase4_carplay_entitlement_granted.md](file:///Users/iroshana/Applications%20Working/autopal-obd-ios/docs/evidence/2026-11-17_phase4_carplay_entitlement_granted.md) |
+| 5 CarPlay templates in Simulator | ⏳ in progress | Step 11 code complete: `CarPlaySceneDelegate` (`CPTabBarTemplate` > `CPListTemplate` for Health & Faults, `CPAlertTemplate` for critical alerts, depth ≤ 3), `CarPlayThrottle` (10s throttle & coalescing), `Info.plist` `CPTemplateApplicationSceneSessionRoleApplication` configured; 0 build errors; guardrails passed — awaiting CP-1..CP-8 Simulator screenshot evidence |
+| 6 Live Activity + widget (incl. CarPlay) | ⏳ in progress | Step 10 code complete: `VehicleHealthWidget` (systemSmall & accessoryRectangular), `DriveLiveActivity` (Lock Screen, Dynamic Island, CarPlay small family), `LiveActivityController`, `SharedSnapshot` (App Group container); 0 build errors; guardrails passed — awaiting CP-7..CP-8 Simulator screenshot evidence |
+| 7 iPhone Duo layouts | ⏳ in progress | Step 12 code complete: container-width adaptive pass across `< 300 pt` (narrow Split View, `0.85×` gauges, 28 pt title), `300–499 pt` (folded `1.0×`), `500–839 pt` (unfolded portrait `1.45×` gauges), and `≥ 840 pt` (unfolded landscape `NavigationSplitView` + 2-pane Readings/Health layout), `@SceneStorage` fold/unfold continuity, and `#Preview` traits — awaiting UI-15..UI-17 Simulator screenshot evidence |
+| 8 TestFlight | ⏸ | Blocked on physical car & CarPlay verification |
 
 ## Open questions
 | Question | Blocks | Owner |
 |---|---|---|
-| Will Apple grant `carplay-driving-task` for vehicle health? | CarPlay templates | Iroshana |
 | Fault severity table and health-check thresholds (mechanical engineer) | Verdicts on all platforms | Iroshana |
 | Bundle Archivo font or use the system font on iOS? | Theme | Iroshana |
+
+
+## 1 Dec 2026 — parity with Android (see docs/PARITY.md)
+
+| Item | Status | Evidence |
+|---|---|---|
+| App icon: design gauge mark, AppIcon light / dark / tinted + `ASSETCATALOG_COMPILER_APPICON_NAME` (was missing) | ⏳ (files done) | `Assets.xcassets/AppIcon.appiconset`; build and check the Home Screen |
+| Health check: AutopalCore `HealthCheck.swift` (design six checks, 60 s) + `HealthCheckTests.swift` (12 cases = Android) | ⏳ (written, **not compiled**: no Swift toolchain in the editing environment) | run `swift test` in AutopalCore |
+| `HealthCheckView` uses `HealthCheckRunner` (was a timer with fake "pass" rows) | ⏳ (not compiled) | build in Xcode |
+| Alert wording = Android `AlertText` | ⏳ (not compiled) | — |
+| Alert limits unchanged (iOS limits are now the shared limits) | ✅ decision | owner, 1 Dec |
+| Phone gauges: label + status word under ring, shared limits; More readings = design | ⏳ (not compiled) | — |
+| Fault table shared (`ReadingText.dtcInfo`) in Faults + CarPlay | ⏳ (not compiled) | — |
+| Alert headline with value on Home / CarPlay / Live Activity | ⏳ (not compiled) | — |
+| CarPlay "Health" row starts the shared health check | ⏳ (not compiled) | CarPlay Simulator |
+| Fault-code alerts clear; MISFIRE raised once (AlertRule) + 2 shared scenario rows | ⏳ (traced by hand, not compiled) | run `swift test` |
+| Renamed to Obdla; bundle `com.obdla.app`, widgets `com.obdla.app.widgets`, app group `group.com.obdla.app` | ⏳ (not built) | Register the new IDs + app group in the Apple Developer portal; **re-request the CarPlay driving-task entitlement for `com.obdla.app`** |

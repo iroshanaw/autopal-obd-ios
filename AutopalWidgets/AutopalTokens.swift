@@ -55,47 +55,77 @@ public enum AutopalTokens {
     /// Tiles and buttons on the Android Auto surface.
     public static let carSurface = Color(light: 0xFFFFFF, lightAlpha: 1, dark: 0x10141A, darkAlpha: 1)
 
+    // MARK: - Spacing
+    /// Icon-to-label gap.
+    public static let space1: CGFloat = 4
+    /// Chip gaps, tight stacks.
+    public static let space2: CGFloat = 8
+    /// Gap between gauge tiles.
+    public static let space3: CGFloat = 12
+    /// Phone screen gutter, card padding.
+    public static let space4: CGFloat = 16
+    /// Section spacing; tablet gutter.
+    public static let space6: CGFloat = 24
+    /// Car screen padding.
+    public static let space8: CGFloat = 32
+
+    // MARK: - Radius
+    /// Buttons, inputs, small tiles.
+    public static let radiusSm: CGFloat = 12
+    /// Cards and gauge tiles.
+    public static let radiusMd: CGFloat = 20
+    /// Hero verdict card, bottom sheets, car tiles.
+    public static let radiusLg: CGFloat = 28
+    /// Chips, navigation pill, FAB.
+    public static let radiusFull: CGFloat = 999
+
+    // MARK: - Spacing & Radius Enums
     public enum Spacing {
-        /// Icon-to-label gap.
         public static let s1: CGFloat = 4
-        /// Chip gaps, tight stacks.
         public static let s2: CGFloat = 8
-        /// Gap between gauge tiles.
         public static let s3: CGFloat = 12
-        /// Phone screen gutter, card padding.
         public static let s4: CGFloat = 16
-        /// Section spacing; tablet gutter.
         public static let s6: CGFloat = 24
-        /// Car screen padding.
         public static let s8: CGFloat = 32
     }
 
     public enum Radius {
-        /// Buttons, inputs, small tiles.
         public static let sm: CGFloat = 12
-        /// Cards and gauge tiles.
-        public static let md: CGFloat = 20
-        /// Hero verdict card, bottom sheets, car tiles.
-        public static let lg: CGFloat = 28
-        /// Chips, navigation pill, FAB.
-        public static let full: CGFloat = 999
+        public static let md: CGFloat = 16
+        public static let lg: CGFloat = 20
+        public static let full: CGFloat = 9999
     }
+
 }
 
-extension Color {
-    /// A colour that follows light/dark appearance (phone, widgets, CarPlay).
+private extension Color {
     init(light: UInt32, lightAlpha: Double, dark: UInt32, darkAlpha: Double) {
         #if canImport(UIKit)
         self.init(uiColor: UIColor { traits in
-            let isDark = traits.userInterfaceStyle == .dark
-            let hex = isDark ? dark : light
-            let alpha = isDark ? darkAlpha : lightAlpha
-            return UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+            traits.userInterfaceStyle == .dark
+                ? UIColor(rgb: dark, alpha: darkAlpha)
+                : UIColor(rgb: light, alpha: lightAlpha)
         })
         #else
-        self.init(red: Double((dark >> 16) & 0xFF) / 255, green: Double((dark >> 8) & 0xFF) / 255,
-                  blue: Double(dark & 0xFF) / 255, opacity: darkAlpha)
+        self.init(rgb: dark, alpha: darkAlpha)
         #endif
     }
+
+    init(rgb: UInt32, alpha: Double) {
+        let r = Double((rgb >> 16) & 0xFF) / 255.0
+        let g = Double((rgb >> 8) & 0xFF) / 255.0
+        let b = Double(rgb & 0xFF) / 255.0
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
+    }
 }
+
+#if canImport(UIKit)
+private extension UIColor {
+    convenience init(rgb: UInt32, alpha: Double) {
+        let r = CGFloat((rgb >> 16) & 0xFF) / 255.0
+        let g = CGFloat((rgb >> 8) & 0xFF) / 255.0
+        let b = CGFloat(rgb & 0xFF) / 255.0
+        self.init(red: r, green: g, blue: b, alpha: CGFloat(alpha))
+    }
+}
+#endif

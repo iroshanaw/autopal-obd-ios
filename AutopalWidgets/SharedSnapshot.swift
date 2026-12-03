@@ -1,9 +1,10 @@
 import Foundation
+import SwiftUI
 
 /// Snapshot written to the App Group container by the main app and read by WidgetKit.
 /// Widgets never claim live data and display their data age (UI_DESIGN-iOS §8).
 nonisolated public struct SharedSnapshot: Codable, Sendable {
-    public static let appGroupSuite = "group.com.autopal.obd"
+    public static let appGroupSuite = "group.com.obdla.app"
     
     public var vehicleName: String
     public var verdictTitle: String
@@ -51,6 +52,39 @@ nonisolated public struct SharedSnapshot: Codable, Sendable {
             return
         }
         defaults.set(data, forKey: "shared_vehicle_snapshot")
+    }
+    
+    /// Preferred color scheme stored in the App Group (`nil` for System, `.light`, or `.dark`).
+    public static var preferredColorScheme: ColorScheme? {
+        guard let defaults = UserDefaults(suiteName: appGroupSuite),
+              let raw = defaults.string(forKey: "appearance") else {
+            return nil
+        }
+        switch raw {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+    
+    /// Whether the user selected Fahrenheit in the App Group (`temperatureUnit == "fahrenheit"`).
+    public static var usesFahrenheit: Bool {
+        guard let defaults = UserDefaults(suiteName: appGroupSuite),
+              let raw = defaults.string(forKey: "temperatureUnit") else {
+            return Locale.current.measurementSystem == .us
+        }
+        return raw == "fahrenheit"
+    }
+    
+    /// Formats a Celsius temperature according to the App Group temperature unit setting.
+    public static func formatTemperature(_ celsius: Double, compact: Bool = false) -> String {
+        if usesFahrenheit {
+            let f = Int(round((celsius * 9.0 / 5.0) + 32.0))
+            return compact ? "\(f)°" : "\(f) °F"
+        } else {
+            let c = Int(round(celsius))
+            return compact ? "\(c)°" : "\(c) °C"
+        }
     }
     
     /// Human-readable data age to satisfy "Always show data age; never imply live data in widgets".

@@ -31,6 +31,6 @@ description: Build or change Autopal's CarPlay presence — driving-task templat
 - Shows "updated <age> ago"; never claims to be live.
 
 ## Testing
-- CarPlay Simulator (Device Hub in Xcode 27 / Additional Tools) at small, wide and portrait sizes, light and dark; also with knob/touchpad input.
+- CarPlay testing: Xcode 26.x Simulator › I/O › External Displays › CarPlay (works without the approved entitlement; Xcode 27's built-in CarPlay window is reported broken), or the CarPlay Simulator app from Additional Tools for Xcode / Device Hub with a real iPhone by USB (needs the approved entitlement), at small, wide and portrait sizes, light and dark; also with knob/touchpad input.
 - Checks CP-1…CP-8 in TESTING-iOS.md; record videos into `docs/evidence/`.
 - Report which checks ran in the simulator and which need the real head unit (Lenovo D1 in the Wigo).

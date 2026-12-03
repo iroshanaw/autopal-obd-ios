@@ -65,3 +65,9 @@ new_stored_dtc,petrol6500,0,800,0,90,14.1,,,,-,-,-,-
 new_stored_dtc,petrol6500,60000,800,0,90,14.1,,,,P0420,-,NEW_DTC_STORED,NEW_DTC_STORED
 misfire_is_critical,petrol6500,0,800,0,90,14.1,,,,P0302,-,MISFIRE|NEW_DTC_STORED,MISFIRE|NEW_DTC_STORED
 pending_is_info,petrol6500,0,800,0,90,14.1,,,,-,P0171,NEW_DTC_PENDING,NEW_DTC_PENDING
+# Added 1 Dec 2026 (both repos): fault-code alerts clear when the car stops reporting the code, and are not re-raised every evaluation.
+dtc_clears,petrol6500,0,800,0,90,14.1,,,,P0420,-,NEW_DTC_STORED,NEW_DTC_STORED
+dtc_clears,petrol6500,1000,800,0,90,14.1,,,,-,-,-,-
+misfire_stays_then_clears,petrol6500,0,800,0,90,14.1,,,,P0302,-,MISFIRE|NEW_DTC_STORED,MISFIRE|NEW_DTC_STORED
+misfire_stays_then_clears,petrol6500,1000,800,0,90,14.1,,,,P0302,-,-,MISFIRE|NEW_DTC_STORED
+misfire_stays_then_clears,petrol6500,2000,800,0,90,14.1,,,,-,-,-,-

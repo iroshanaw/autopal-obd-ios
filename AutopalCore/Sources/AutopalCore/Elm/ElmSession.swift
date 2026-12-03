@@ -43,9 +43,9 @@ public actor ElmSession {
     /// Tracks sent commands for stateful timeout decisions.
     public func recordSentCommand(_ command: String) {
         let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if trimmed == "ATSP0" {
+        if trimmed == "ATSP0" || trimmed.hasPrefix("ATSP") {
             wasLastSentAtsp0 = true
-        } else if wasLastSentAtsp0 && isObdRequest(trimmed) {
+        } else if isObdRequest(trimmed) {
             wasLastSentAtsp0 = false
         }
     }
@@ -80,7 +80,19 @@ public actor ElmSession {
     }
 
     private func processBuffer() {
-        // Look for prompt character '>' (0x3E)
+        guard pendingContinuation != nil else {
+            // If no command is in flight, discard unsolicited prompt
+            if pendingCommand == nil, let promptIndex = incomingBuffer.firstIndex(of: 0x3E) {
+                let replyData = incomingBuffer.subdata(in: incomingBuffer.startIndex..<promptIndex)
+                incomingBuffer.removeSubrange(incomingBuffer.startIndex...promptIndex)
+                let replyString = String(decoding: replyData, as: UTF8.self)
+                Task { [trafficLog] in
+                    await trafficLog?.logUnsolicitedDropped(replyString)
+                }
+            }
+            return
+        }
+
         while let promptIndex = incomingBuffer.firstIndex(of: 0x3E) {
             let replyData = incomingBuffer.subdata(in: incomingBuffer.startIndex..<promptIndex)
             incomingBuffer.removeSubrange(incomingBuffer.startIndex...promptIndex)
@@ -91,11 +103,7 @@ public actor ElmSession {
                 pendingContinuation = nil
                 pendingCommand = nil
                 cont.resume(returning: replyString)
-            } else {
-                // Unsolicited or late reply arrived
-                Task { [trafficLog] in
-                    await trafficLog?.logUnsolicitedDropped(replyString)
-                }
+                break
             }
         }
     }
@@ -113,9 +121,10 @@ public actor ElmSession {
         // Write command with trailing carriage return
         var cmdData = Data(cmdTrimmed.utf8)
         cmdData.append(0x0D) // \r
-        try await transport.write(cmdData)
 
         pendingCommand = cmdTrimmed
+
+        try await transport.write(cmdData)
 
         // Await reply with timeout
         var timeoutTask: Task<Void, Never>?

@@ -7,18 +7,29 @@ public struct VerdictCard: View {
     public let primaryAlertText: String?
     public let customActionTitle: String?
     public let onPrimaryAction: () -> Void
+    /// Health-check result card (design): verdict word override (e.g. "DEMO · Service soon"), advice, caption, no inline button.
+    public let titleOverride: String?
+    public let caption: String?
+    public let showsAction: Bool
     
     public init(
         verdict: HealthVerdict,
         primaryAlertText: String? = nil,
         activeAlert: AlertItem? = nil,
         actionTitle: String? = nil,
+        title: String? = nil,
+        advice: String? = nil,
+        caption: String? = nil,
+        showsAction: Bool = true,
         action: @escaping () -> Void = {}
     ) {
         self.verdict = verdict
-        self.primaryAlertText = activeAlert?.headline ?? primaryAlertText
+        self.primaryAlertText = advice ?? activeAlert?.headline ?? primaryAlertText
         self.customActionTitle = actionTitle
         self.onPrimaryAction = action
+        self.titleOverride = title
+        self.caption = caption
+        self.showsAction = showsAction
     }
     
     private var containerColor: Color {
@@ -68,7 +79,7 @@ public struct VerdictCard: View {
                     .foregroundStyle(accentColor)
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verdict.title)
+                    Text(titleOverride ?? verdict.title)
                         .font(.title3.bold())
                         .foregroundStyle(AutopalTokens.ink)
                     
@@ -76,6 +87,11 @@ public struct VerdictCard: View {
                         .font(.subheadline)
                         .foregroundStyle(AutopalTokens.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let caption {
+                        Text(caption)
+                            .font(.caption)
+                            .foregroundStyle(AutopalTokens.inkMuted)
+                    }
                 }
                 
                 Spacer()
@@ -87,6 +103,7 @@ public struct VerdictCard: View {
             }
             
             // Action button
+            if showsAction {
             Button(action: onPrimaryAction) {
                 HStack {
                     Text(actionTitle)
@@ -102,6 +119,7 @@ public struct VerdictCard: View {
                     verdict == .notConnected ? AutopalTokens.primary : AutopalTokens.surfaceHigh
                 )
                 .clipShape(Capsule())
+            }
             }
         }
         .padding(AutopalTokens.Spacing.s4)

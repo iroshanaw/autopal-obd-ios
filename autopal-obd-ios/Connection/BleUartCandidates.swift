@@ -82,7 +82,7 @@ nonisolated public enum BleUartCandidates: Sendable {
     private static let defaultsKeyPrefix = "autopal_ble_verified_pipe_"
     
     /// Returns the verified pipe saved for this peripheral identifier, if any.
-    public static func savedPipe(for peripheralId: UUID, suiteName: String = "group.com.autopal.obd") -> BleUartPipe? {
+    public static func savedPipe(for peripheralId: UUID, suiteName: String = "group.com.obdla.app") -> BleUartPipe? {
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
         let key = defaultsKeyPrefix + peripheralId.uuidString
         guard let data = defaults.data(forKey: key),
@@ -93,7 +93,7 @@ nonisolated public enum BleUartCandidates: Sendable {
     }
     
     /// Saves a confirmed pipe after ATZ returns text containing ELM327.
-    public static func saveVerifiedPipe(_ pipe: BleUartPipe, for peripheralId: UUID, suiteName: String = "group.com.autopal.obd") {
+    public static func saveVerifiedPipe(_ pipe: BleUartPipe, for peripheralId: UUID, suiteName: String = "group.com.obdla.app") {
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
         let key = defaultsKeyPrefix + peripheralId.uuidString
         if let data = try? JSONEncoder().encode(pipe) {
@@ -112,7 +112,7 @@ nonisolated public enum BleUartCandidates: Sendable {
     public static func resolvePipe(
         in services: [CBService],
         for peripheralId: UUID,
-        suiteName: String = "group.com.autopal.obd"
+        suiteName: String = "group.com.obdla.app"
     ) -> ResolvedBlePipe? {
         // Build list of candidate pipes to test
         var candidates: [BleUartPipe] = []

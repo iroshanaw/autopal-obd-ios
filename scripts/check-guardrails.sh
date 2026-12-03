@@ -42,7 +42,7 @@ swift_grep() {
 show() { echo "$1" | sed 's/^/    /'; }
 
 CORE_SRC="AutopalCore/Sources"
-APP_DIRS="Autopal AutopalWidgets"
+APP_DIRS="autopal-obd-ios AutopalWidgets"
 RES="AutopalCore/Tests/AutopalCoreTests/Resources"
 
 # 1. Shared fixtures: existing lines never change (appends allowed).

@@ -12,9 +12,11 @@ public final class AppModel {
     public let vehicleStore: VehicleStore
     public let settingsStore: SettingsStore
     public let entitlements: any Entitlements
+    /// Shared health check (phone tab + CarPlay), same as Android AppGraph.healthCheckRunner.
+    public let healthCheckRunner: HealthCheckRunner
     
     private var previousPhase: ConnectionPhase = .disconnected
-    private nonisolated(unsafe) var snapshotTask: Task<Void, Never>?
+    @ObservationIgnored private var snapshotTask: Task<Void, Never>?
     
     public init(
         connectionManager: ConnectionManager = ConnectionManager(),
@@ -26,6 +28,7 @@ public final class AppModel {
         self.vehicleStore = vehicleStore
         self.settingsStore = settingsStore
         self.entitlements = entitlements
+        self.healthCheckRunner = HealthCheckRunner(store: vehicleStore, isDemo: { settingsStore.isDemoMode })
         
         AppModel.shared = self
         
@@ -68,6 +71,14 @@ public final class AppModel {
         }
     }
     
+    /// Connects to a Wi-Fi OBD adapter (default 192.168.0.10:35000).
+    public func connectWifi(host: String = "192.168.0.10", port: Int = 35000) {
+        settingsStore.isDemoMode = false
+        Task {
+            await connectionManager.connectWifi(host: host, port: port)
+        }
+    }
+    
     /// Toggles Demo mode on or off.
     public func toggleDemoMode() {
         if settingsStore.isDemoMode {
@@ -90,13 +101,18 @@ public final class AppModel {
     
     private func startObservingSnapshots() {
         snapshotTask = Task { [weak self, connectionManager] in
-            let snapshots = await connectionManager.snapshots
+            let snapshots = connectionManager.snapshots
             for await snapshot in snapshots {
                 guard let self else { break }
+                
+                // Update main app store on MainActor
                 self.vehicleStore.update(from: snapshot)
                 
-                // Live Activity coordination (starts on .live, ends on NO_ECU or disconnect)
-                if self.vehicleStore.isLive {
+                // Forward update to CarPlay template scenes
+                CarPlaySceneDelegate.shared?.update(from: self.vehicleStore)
+                
+                // Manage Live Activity lifecycle
+                if snapshot.phase == .live {
                     if self.previousPhase != .live {
                         LiveActivityController.shared.start(
                             vehicleName: self.settingsStore.vehicleName,
@@ -106,13 +122,11 @@ public final class AppModel {
                     } else {
                         LiveActivityController.shared.update(from: self.vehicleStore)
                     }
-                } else if self.previousPhase == .live {
+                } else if self.previousPhase == .live && (snapshot.phase == .noEcu || snapshot.phase == .disconnected) {
                     LiveActivityController.shared.end(store: self.vehicleStore)
                 }
-                self.previousPhase = self.vehicleStore.phase
                 
-                // CarPlay coordination (throttled inside CarPlaySceneDelegate)
-                CarPlaySceneDelegate.shared?.update(from: self.vehicleStore)
+                self.previousPhase = snapshot.phase
             }
         }
     }

@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import AutopalCore
 
 public enum AppearanceSetting: String, CaseIterable, Identifiable, Sendable {
@@ -25,7 +26,7 @@ public enum AppearanceSetting: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Stores user settings in the App Group container (group.com.autopal.obd)
+/// Stores user settings in the App Group container (group.com.obdla.app)
 /// so widgets and Live Activities follow the same appearance and units.
 @Observable
 @MainActor
@@ -33,11 +34,17 @@ public final class SettingsStore {
     private let defaults: UserDefaults
     
     public var appearance: AppearanceSetting {
-        didSet { defaults.set(appearance.rawValue, forKey: "appearance") }
+        didSet {
+            defaults.set(appearance.rawValue, forKey: "appearance")
+            WidgetCenter.shared.reloadTimelines(ofKind: "VehicleHealthWidget")
+        }
     }
     
     public var temperatureUnit: UnitFormatter.TemperatureUnit {
-        didSet { defaults.set(temperatureUnit.rawValue, forKey: "temperatureUnit") }
+        didSet {
+            defaults.set(temperatureUnit.rawValue, forKey: "temperatureUnit")
+            WidgetCenter.shared.reloadTimelines(ofKind: "VehicleHealthWidget")
+        }
     }
     
     public var speedUnit: UnitFormatter.SpeedUnit {
@@ -73,7 +80,10 @@ public final class SettingsStore {
     }
     
     public var vehicleName: String {
-        didSet { defaults.set(vehicleName, forKey: "vehicleName") }
+        didSet {
+            defaults.set(vehicleName, forKey: "vehicleName")
+            WidgetCenter.shared.reloadTimelines(ofKind: "VehicleHealthWidget")
+        }
     }
     
     public var vehicleEngine: String {
@@ -84,7 +94,7 @@ public final class SettingsStore {
         didSet { defaults.set(vehicleYear, forKey: "vehicleYear") }
     }
     
-    public init(suiteName: String = "group.com.autopal.obd") {
+    public init(suiteName: String = "group.com.obdla.app") {
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
         self.defaults = defaults
         

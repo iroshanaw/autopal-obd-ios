@@ -212,7 +212,7 @@ public struct FaultsView: View {
                 .font(.subheadline)
             
             VStack(alignment: .leading, spacing: 3) {
-                Text("Autopal does not clear fault codes")
+                Text("Obdla does not clear fault codes")
                     .font(.footnote.bold())
                     .foregroundStyle(AutopalTokens.ink)
                 Text("Clearing codes without repair masks mechanical issues, resets emissions testing readiness, and risks engine damage. Repair the cause and your ECU will clear the light automatically.")
@@ -227,31 +227,10 @@ public struct FaultsView: View {
     
     // MARK: - Helpers
     
+    /// Shared table (ReadingText.dtcInfo = Android ReadingText.dtcInfo).
     private func faultDetails(for code: String) -> (headline: String, advice: String, isCritical: Bool) {
-        switch code {
-        case "P0300":
-            return ("Random/Multiple Cylinder Misfire Detected", "Unburned fuel can damage the catalytic converter. Avoid heavy acceleration.", true)
-        case "P0301":
-            return ("Cylinder 1 Misfire Detected", "Inspect ignition coil 1, spark plug, or fuel injector.", true)
-        case "P0302":
-            return ("Cylinder 2 Misfire Detected", "Inspect ignition coil 2, spark plug, or fuel injector.", true)
-        case "P0303":
-            return ("Cylinder 3 Misfire Detected", "Inspect ignition coil 3, spark plug, or fuel injector.", true)
-        case "P0304":
-            return ("Cylinder 4 Misfire Detected", "Inspect ignition coil 4, spark plug, or fuel injector.", true)
-        case "P0420":
-            return ("Catalyst System Efficiency Below Threshold (Bank 1)", "Catalytic converter performance degraded. Schedule an exhaust inspection.", false)
-        case "P0171":
-            return ("System Too Lean (Bank 1)", "Engine receiving too much air or insufficient fuel. Check for vacuum leaks.", false)
-        case "P0172":
-            return ("System Too Rich (Bank 1)", "Engine receiving excess fuel. Inspect air intake filter and mass airflow sensor.", false)
-        case "P0118":
-            return ("Coolant Temperature Circuit High Input", "Coolant temperature sensor reading out of expected range. Inspect sensor wiring.", false)
-        case "P0562":
-            return ("System Voltage Low", "Alternator charging voltage is below normal threshold. Inspect battery and charging belt.", false)
-        default:
-            return ("Diagnostic Trouble Code \(code)", "Have a qualified mechanic inspect the system associated with code \(code).", false)
-        }
+        let info = ReadingText.dtcInfo(code)
+        return (info.name, info.advice, info.critical)
     }
     
     private func friendlyMonitorName(_ monitor: MonitorType) -> String {

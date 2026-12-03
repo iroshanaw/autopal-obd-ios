@@ -3,6 +3,17 @@
 Kept short: it is read at the start of every agent task. Details are in `docs/` and `.agents/skills/`.
 Module rules: `AutopalCore/AGENTS.md`, `Autopal/AGENTS.md`. (`CLAUDE.md` files import these for Claude Agent.)
 
+## Product name: **Obdla** (obdla.com) — owner decision 1 Dec 2026
+Everything users see says "Obdla" (written exactly so): app name, screens, notifications, car screens, permission texts,
+store listing, website. Store IDs: Android `com.obdla.app`; iOS `com.obdla.app`, widgets `com.obdla.app.widgets`,
+app group `group.com.obdla.app`. Internal code names (`com.autopal.obd` Kotlin package, `Autopal*` classes, repo names)
+stay as they are; never show them to users. Logo: `docs/design/brand/` (mark A · Gauge + "Obdla" wordmark).
+
+## Parity with the other app (Android `AutopalOBD` ↔ iOS `autopal-obd-ios`)
+Separate design systems, **same content**: tabs, screens, states, checks, words, limits and icon. Before changing any
+screen, wording, threshold or check, read `docs/PARITY.md` and make the same change in the other repo (or add it to
+PARITY.md's open list). Shared code twins: `HealthCheck` (core), `HealthCheckText`, `ReadingText`, alert wording, `alert_scenarios.csv`.
+
 ## Before any task
 1. Read `docs/STATUS-iOS.md` (what is proven) and `docs/ARCHITECTURE-iOS.md` (the design).
 2. Read `docs/TESTING-iOS.md` before tests; `docs/UI_DESIGN-iOS.md` before any UI, widget, Live Activity or CarPlay work.

@@ -2,22 +2,41 @@ import SwiftUI
 import AutopalCore
 
 /// Root navigation coordinating compact TabView and regular NavigationSplitView (UI_DESIGN-iOS §5, §6).
+///
+/// iPhone Duo & Resizable window rules (UI_DESIGN-iOS §6):
+/// - `< 300 pt` (narrow Split View): compact TabView, gauges at 0.85×, title 28 pt
+/// - `300–499 pt` (folded iPhone / Duo): compact TabView, gauges at 1.0×
+/// - `500–839 pt` (unfolded Duo portrait): compact TabView structure, gauges at 1.45×
+/// - `>= 840 pt` (unfolded Duo landscape / iPad): NavigationSplitView sidebar + multi-pane detail
+/// - Folding/unfolding keeps the same scene, no reconnect, and preserves selected tab.
 public struct MainTabView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
-    @State private var selectedTab: Int = 0
+    @SceneStorage("autopal.selectedTab") private var selectedTab: Int = 0
     @State private var showingSetup: Bool = false
+    @State private var windowWidth: CGFloat = 393
     
     public init() {}
     
+    /// Uses `NavigationSplitView` only when horizontalSizeClass is `.regular` AND container width >= 840 pt
+    /// (per UI_DESIGN-iOS §6: 500–839 pt unfolded portrait keeps compact structure with 1.45× gauges).
+    private var shouldUseSplitView: Bool {
+        horizontalSizeClass == .regular && windowWidth >= 840
+    }
+    
     public var body: some View {
         Group {
-            if horizontalSizeClass == .regular {
+            if shouldUseSplitView {
                 regularSplitView
             } else {
                 compactTabView
             }
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            windowWidth = newWidth
         }
         .preferredColorScheme(appModel.settingsStore.appearance.colorScheme)
         .fullScreenCover(isPresented: $showingSetup) {
@@ -30,7 +49,7 @@ public struct MainTabView: View {
         }
     }
     
-    // MARK: - Compact TabView (iPhone, Folded Duo)
+    // MARK: - Compact TabView (< 840 pt: iPhone, Folded Duo, Unfolded Duo Portrait, Split View)
     
     private var compactTabView: some View {
         TabView(selection: $selectedTab) {
@@ -40,7 +59,7 @@ public struct MainTabView: View {
                 }
                 .tag(0)
             
-            HealthCheckView()
+            HealthCheckView(onDetails: { selectedTab = 2 })
                 .tabItem {
                     Label("Check", systemImage: "checklist")
                 }
@@ -62,7 +81,7 @@ public struct MainTabView: View {
         .tint(AutopalTokens.primary)
     }
     
-    // MARK: - Regular Split View (iPad, Unfolded Duo Landscape)
+    // MARK: - Regular Split View (>= 840 pt: Unfolded Duo Landscape, iPad)
     
     private var regularSplitView: some View {
         NavigationSplitView {
@@ -78,7 +97,7 @@ public struct MainTabView: View {
                 Button {
                     selectedTab = 1
                 } label: {
-                    Label("Health Check", systemImage: "checklist")
+                    Label("Check", systemImage: "checklist")
                         .foregroundStyle(AutopalTokens.ink)
                 }
                 .listRowBackground(selectedTab == 1 ? AutopalTokens.primaryContainer : Color.clear)
@@ -111,14 +130,14 @@ public struct MainTabView: View {
                 }
                 .listRowBackground(selectedTab == 3 ? AutopalTokens.primaryContainer : Color.clear)
             }
-            .navigationTitle("Autopal")
+            .navigationTitle("Obdla")
             .listStyle(.sidebar)
         } detail: {
             switch selectedTab {
             case 0:
                 HomeView(selectedTab: $selectedTab)
             case 1:
-                HealthCheckView()
+                HealthCheckView(onDetails: { selectedTab = 2 })
             case 2:
                 FaultsView()
             case 3:

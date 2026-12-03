@@ -14,15 +14,16 @@
 | `.mcp.json` | MCP config in the agent config folder above; Claude Code in Terminal can reach Xcode via `xcrun mcpbridge` | — | [Certain] |
 
 ## 2. Before you start
-- A Mac with **Xcode 27** (iOS 27 SDK: iPhone Duo, resizable simulator, Device Hub with CarPlay Simulator). Deployment target **iOS 26.0**.
+- A Mac with **Xcode 27** (iOS 27 SDK: iPhone Duo, resizable simulator, Device Hub). Deployment target **iOS 26.0**.
 - Apple Developer Program membership: App Groups, Live Activities on device, TestFlight and the CarPlay entitlement request need it.
 - An iPhone on iOS 26+ for BLE tests (BLE does not work in the Simulator). The Wigo + Lenovo D1 head unit for CarPlay checks.
 - Xcode › Settings › Intelligence: sign in to Claude (Claude Agent) and/or ChatGPT (Codex).
 
 ## 3. Project setup
-1. Xcode › New › Project › iOS App, SwiftUI, name **Autopal**, organisation identifier `com.autopal`, Swift. Set deployment target iOS 26.0, Swift 6.
-2. Copy this package into the project root (next to `Autopal.xcodeproj`), merging folders. Keep Xcode's `.gitignore`; don't ignore `.agents/`, `.claude/`, `.githooks/`, `docs/`.
-3. `git init`, commit, then `git config core.hooksPath .githooks` (once per clone) and `chmod +x .githooks/pre-commit scripts/*.sh scripts/*.py`.
+1. Copy this package's contents (including the hidden `.agents`, `.claude`, `.githooks`, `.github`) into your repo folder: `cp -R autopal-ios/. <repo>/`.
+2. Xcode › File › New › Project › iOS › App: Product Name **Autopal**, Organization Identifier = a reverse domain you own (the bundle ID is permanent once on the App Store), Interface SwiftUI, Language Swift, Testing System Swift Testing, Storage None, **untick "Create Git repository"**. Save it to a temporary place (e.g. Desktop): Xcode always makes a subfolder named after the product.
+3. Move it into the repo: `mv ~/Desktop/Autopal/Autopal.xcodeproj <repo>/`, `cp -R ~/Desktop/Autopal/Autopal/. <repo>/Autopal/` (merges with the package's `Autopal/` folder), and move `AutopalTests`/`AutopalUITests` if the template made them. Open `<repo>/Autopal.xcodeproj`; target › General › Minimum Deployments iOS 26.0; Build Settings › Swift Language Version 6. Untick Target Membership for `Autopal/AGENTS.md` and `Autopal/CLAUDE.md` (they're for the agent, not the app bundle). ⌘B must build.
+   Then `git init`, add a `.gitignore` (`xcuserdata/`, `DerivedData/`, `.DS_Store`, `CLAUDE.local.md`), `git config core.hooksPath .githooks` (once per clone), `chmod +x .githooks/pre-commit scripts/*.sh scripts/*.py`, commit.
 4. `python3 scripts/tokens_to_swift.py`, then add `Autopal/Theme/AutopalTokens.swift` to **both** the app and widget targets.
 5. Give build step 0 to the agent (§5); it creates the `AutopalCore` package, widget extension, capabilities and Info.plist keys.
 6. Request the CarPlay entitlement now (it takes time): developer.apple.com › CarPlay › request entitlement, category **Driving task**. Suggested description:
@@ -47,7 +48,7 @@ Expected: root `AGENTS.md` (via `CLAUDE.md` for Claude) and 8 `autopal-*` skills
 4. UI steps: attach the PNGs from `docs/design/screens/` and say "Use autopal-apply-design for <screen>".
 
 ## 7. Testing tools
-- **CarPlay Simulator:** Xcode 27 Device Hub (or Additional Tools for Xcode). Test small, wide and portrait car screens, light/dark, touch and knob.
+- **CarPlay:** CarPlay testing: Xcode 26.x Simulator › I/O › External Displays › CarPlay (works without the approved entitlement; Xcode 27's built-in CarPlay window is reported broken), or the CarPlay Simulator app from Additional Tools for Xcode / Device Hub with a real iPhone by USB (needs the approved entitlement). Test small, wide and portrait car screens, light/dark, touch and knob.
 - **Resizable iOS Simulator and Previews across sizes:** iPhone Duo folded / unfolded / Split View widths.
 - **nRF Connect or LightBlue (iPhone):** raw BLE checks (T-iBLE-1).
 - **Console.app:** device logs for background BLE sessions.

@@ -142,7 +142,7 @@ Attach: `ios-carplay-Health-Night.png`, `ios-carplay-Faults-Night.png`, `ios-car
 ```
 Use the autopal-carplay skill. CPTabBarTemplate with Health and Faults CPListTemplates, CPAlertTemplate for critical alerts,
 CarPlayThrottle (≤ 1 update / 10 s, constant titles, depth ≤ 3). No settings, Demo or setup on CarPlay; if setup isn't done show
-"Open Autopal on your iPhone to set up". Never CPMapTemplate. Test in CarPlay Simulator (Device Hub) and report CP-1…CP-9.
+"Open Autopal on your iPhone to set up". Never CPMapTemplate. Test with the Xcode 26.x Simulator CarPlay window (I/O › External Displays › CarPlay) and report CP-1…CP-9.
 ```
 
 ### I12 · Review (new conversation)

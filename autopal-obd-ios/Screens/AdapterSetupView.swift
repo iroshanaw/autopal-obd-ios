@@ -1,8 +1,7 @@
 import SwiftUI
 import AutopalCore
 
-/// Adapter connection configuration and management screen (UI_DESIGN-iOS §5).
-/// Pushed from Settings or from Home's "Not connected" card.
+/// Adapter connection screen supporting BLE discovery, Wi-Fi configuration, and Simulated Scenarios (UI_DESIGN-iOS §5).
 public struct AdapterSetupView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
@@ -19,30 +18,32 @@ public struct AdapterSetupView: View {
         public var id: String { rawValue }
     }
     
-    public init() {}
-    
     private var isConnected: Bool {
         appModel.vehicleStore.isConnected
     }
     
+    public init() {}
+    
     public var body: some View {
         ScrollView {
             VStack(spacing: AutopalTokens.Spacing.s4) {
-                // Connection Status Card
-                connectionStatusCard
+                // Connected status card if connected
+                if isConnected {
+                    connectedStatusCard
+                }
                 
-                // Mode Segmented Control (System Liquid Glass)
-                Picker("Connection Mode", selection: $selectedTab) {
+                // Segmented picker: Bluetooth / Wi-Fi / Demo
+                Picker("Adapter Type", selection: $selectedTab) {
                     ForEach(AdapterTab.allCases) { tab in
                         Text(tab.rawValue).tag(tab)
                     }
                 }
                 .pickerStyle(.segmented)
                 
-                // Tab Content
+                // Selected tab content
                 switch selectedTab {
                 case .bluetooth:
-                    bluetoothSection
+                    bleSection
                 case .wifi:
                     wifiSection
                 case .demo:
@@ -56,66 +57,56 @@ public struct AdapterSetupView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
     
-    // MARK: - Connection Status Card
+    // MARK: - Connected Status Card
     
-    private var connectionStatusCard: some View {
-        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
+    private var connectedStatusCard: some View {
+        VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s2) {
             HStack {
-                LiveDot(isLive: appModel.vehicleStore.isLive)
-                Text(appModel.vehicleStore.isLive ? "LIVE CONNECTED" : isConnected ? "CONNECTING" : "NOT CONNECTED")
+                Circle()
+                    .fill(AutopalTokens.primary)
+                    .frame(width: 8, height: 8)
+                Text("CONNECTED")
                     .font(.caption.bold())
-                    .foregroundStyle(appModel.vehicleStore.isLive ? AutopalTokens.primary : AutopalTokens.inkMuted)
-                
+                    .foregroundStyle(AutopalTokens.primary)
                 Spacer()
-                
-                if isConnected {
-                    Button("Disconnect") {
-                        appModel.disconnect()
-                    }
-                    .font(.caption.bold())
-                    .foregroundStyle(AutopalTokens.critical)
+                Button("Disconnect") {
+                    appModel.disconnect()
                 }
+                .font(.footnote.bold())
+                .foregroundStyle(AutopalTokens.critical)
             }
             
-            if isConnected {
-                VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s1) {
-                    Text(appModel.vehicleStore.elmVersion ?? "ELM327 OBD-II")
-                        .font(.headline)
-                        .foregroundStyle(AutopalTokens.ink)
-                    
-                    if let proto = appModel.vehicleStore.protocolName {
-                        Text("Protocol: \(proto)")
-                            .font(.footnote)
-                            .foregroundStyle(AutopalTokens.inkMuted)
-                    }
-                    
-                    HStack(spacing: AutopalTokens.Spacing.s2) {
-                        Image(systemName: "lock.shield.fill")
-                            .font(.caption2)
-                            .foregroundStyle(AutopalTokens.primary)
-                        Text("Keeps reading when locked")
-                            .font(.caption2)
-                            .foregroundStyle(AutopalTokens.inkMuted)
-                    }
-                    .padding(.top, AutopalTokens.Spacing.s1)
-                }
-            } else {
-                Text("No adapter connected. Choose a connection method below to start reading engine telemetry.")
-                    .font(.subheadline)
+            Text(appModel.vehicleStore.elmVersion ?? "OBD-II Adapter")
+                .font(.headline)
+                .foregroundStyle(AutopalTokens.ink)
+            
+            if let proto = appModel.vehicleStore.protocolName {
+                Text("Protocol: \(proto)")
+                    .font(.footnote)
                     .foregroundStyle(AutopalTokens.inkMuted)
             }
+            
+            HStack(spacing: AutopalTokens.Spacing.s1) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.caption)
+                    .foregroundStyle(AutopalTokens.primary)
+                Text("Keeps reading when iPhone is locked")
+                    .font(.caption)
+                    .foregroundStyle(AutopalTokens.inkMuted)
+            }
+            .padding(.top, 4)
         }
         .padding(AutopalTokens.Spacing.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AutopalTokens.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.md))
+        .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
     }
     
-    // MARK: - Bluetooth Section
+    // MARK: - BLE Section
     
-    private var bluetoothSection: some View {
+    private var bleSection: some View {
         VStack(alignment: .leading, spacing: AutopalTokens.Spacing.s3) {
-            Text("BLUETOOTH LE ADAPTERS")
+            Text("BLUETOOTH LE ADAPTER")
                 .font(.caption.bold())
                 .foregroundStyle(AutopalTokens.inkMuted)
             
@@ -212,6 +203,25 @@ public struct AdapterSetupView: View {
                         .font(.footnote.monospaced())
                         .multilineTextAlignment(.trailing)
                 }
+                
+                Button {
+                    let portInt = Int(wifiPort) ?? 35000
+                    appModel.connectWifi(host: wifiHost.trimmingCharacters(in: .whitespacesAndNewlines), port: portInt)
+                } label: {
+                    HStack {
+                        Spacer()
+                        Image(systemName: "wifi")
+                        Text(isConnected ? "Reconnect Wi-Fi" : "Connect to Wi-Fi Adapter")
+                            .font(.subheadline.bold())
+                        Spacer()
+                    }
+                    .padding(.vertical, AutopalTokens.Spacing.s2)
+                    .foregroundStyle(AutopalTokens.surface)
+                    .background(AutopalTokens.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: AutopalTokens.Radius.sm))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, AutopalTokens.Spacing.s2)
             }
             .padding(AutopalTokens.Spacing.s3)
             .background(AutopalTokens.surface)

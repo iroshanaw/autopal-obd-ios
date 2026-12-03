@@ -273,6 +273,11 @@ public struct AlertEngine: Sendable {
             currentActive.insert(.newDtcStored)
             newlyRaised.insert(.newDtcStored)
         }
+        // Clear when the car stops reporting stored codes (same as Android; alert_scenarios.csv "dtc_clears").
+        if input.dtcsStored.isEmpty {
+            currentActive.remove(.newDtcStored)
+            seenStoredDtcs.removeAll()
+        }
 
         var newPending = false
         for dtc in input.dtcsPending {
@@ -287,6 +292,10 @@ public struct AlertEngine: Sendable {
             currentActive.insert(.newDtcPending)
             newlyRaised.insert(.newDtcPending)
         }
+        if input.dtcsPending.isEmpty {
+            currentActive.remove(.newDtcPending)
+            seenPendingDtcs.removeAll()
+        }
 
         // Misfire check (P0300 - P0312 in stored DTCs)
         let hasMisfire = input.dtcsStored.contains { code in
@@ -295,9 +304,14 @@ public struct AlertEngine: Sendable {
             guard let num = Int(suffix) else { return false }
             return num >= 0 && num <= 12
         }
+        // Raise once while a misfire code is present; clear when it is gone ("misfire_stays_then_clears").
         if hasMisfire {
-            currentActive.insert(.misfire)
-            newlyRaised.insert(.misfire)
+            if !currentActive.contains(.misfire) {
+                currentActive.insert(.misfire)
+                newlyRaised.insert(.misfire)
+            }
+        } else {
+            currentActive.remove(.misfire)
         }
 
         isFirstEvaluation = false

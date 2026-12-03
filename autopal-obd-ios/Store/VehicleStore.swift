@@ -66,8 +66,9 @@ public final class VehicleStore {
     private let appGroupSuite: String
     private var previousVerdict: HealthVerdict = .notConnected
     private var previousAlertCount: Int = 0
+    private var lastWidgetReload: Date = .distantPast
     
-    public init(appGroupSuite: String = "group.com.autopal.obd") {
+    public init(appGroupSuite: String = "group.com.obdla.app") {
         self.appGroupSuite = appGroupSuite
     }
     
@@ -141,8 +142,9 @@ public final class VehicleStore {
     // MARK: - Shared Snapshot for Widgets
     
     private func writeSharedSnapshot() {
+        let savedVehicleName = UserDefaults(suiteName: appGroupSuite)?.string(forKey: "vehicleName") ?? "Toyota Wigo"
         let snapshot = SharedSnapshot(
-            vehicleName: "Toyota Wigo",
+            vehicleName: savedVehicleName,
             verdictTitle: verdict.title,
             verdictSeverity: verdict.severity == .healthy ? "healthy" : (verdict.severity == .attention ? "warning" : (verdict.severity == .critical ? "critical" : "notConnected")),
             coolantTempC: coolantTemp,
@@ -153,10 +155,12 @@ public final class VehicleStore {
         )
         snapshot.write()
         
-        // Reload widget timeline only when verdict or alert changes to preserve widget budget
-        if verdict != previousVerdict || activeAlerts.count != previousAlertCount {
+        // Reload widget timeline when verdict or alert changes, or on first reading / every 60 seconds
+        let now = Date()
+        if verdict != previousVerdict || activeAlerts.count != previousAlertCount || now.timeIntervalSince(lastWidgetReload) >= 60.0 {
             previousVerdict = verdict
             previousAlertCount = activeAlerts.count
+            lastWidgetReload = now
             WidgetCenter.shared.reloadTimelines(ofKind: "VehicleHealthWidget")
         }
     }

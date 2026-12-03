@@ -42,6 +42,7 @@ public struct VehicleHealthWidget: Widget {
         .configurationDisplayName("Vehicle Health")
         .description("Check your vehicle's engine health, coolant temperature, battery, and diagnostic status.")
         .supportedFamilies([.systemSmall, .accessoryRectangular])
+        .containerBackgroundRemovable(true)
     }
 }
 
@@ -55,8 +56,10 @@ struct VehicleHealthWidgetView: View {
         switch family {
         case .accessoryRectangular:
             LockScreenAccessoryView(snapshot: entry.snapshot)
+                .containerBackground(.clear, for: .widget)
         default:
             SystemSmallHealthView(snapshot: entry.snapshot)
+                .preferredColorScheme(SharedSnapshot.preferredColorScheme)
                 .containerBackground(AutopalTokens.surface, for: .widget)
         }
     }
@@ -65,6 +68,7 @@ struct VehicleHealthWidgetView: View {
 // MARK: - System Small (Home Screen & CarPlay)
 
 private struct SystemSmallHealthView: View {
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     let snapshot: SharedSnapshot
 
     private var statusColor: Color {
@@ -129,7 +133,7 @@ private struct SystemSmallHealthView: View {
                     }
 
                     if let coolant = snapshot.coolantTempC {
-                        Text("\(Int(coolant))°C")
+                        Text(SharedSnapshot.formatTemperature(coolant))
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(AutopalTokens.ink)
                     } else {
@@ -193,7 +197,7 @@ private struct SystemSmallHealthView: View {
             }
             .foregroundStyle(AutopalTokens.inkMuted)
         }
-        .padding(4)
+        .padding(showsBackground ? 4 : 0)
     }
 }
 
@@ -214,7 +218,7 @@ private struct LockScreenAccessoryView: View {
 
             HStack(spacing: 4) {
                 if let coolant = snapshot.coolantTempC {
-                    Text("\(Int(coolant))°C")
+                    Text(SharedSnapshot.formatTemperature(coolant, compact: true))
                         .font(.caption2.weight(.semibold).monospacedDigit())
                 }
                 Text("·")
@@ -233,4 +237,60 @@ private struct LockScreenAccessoryView: View {
                 .foregroundStyle(.secondary)
         }
     }
+}
+
+// MARK: - Previews (UI_DESIGN-iOS §8)
+
+#Preview("Small · Healthy", as: .systemSmall) {
+    VehicleHealthWidget()
+} timeline: {
+    VehicleHealthEntry(
+        date: .now,
+        snapshot: SharedSnapshot(
+            vehicleName: "Toyota Wigo",
+            verdictTitle: "Healthy",
+            verdictSeverity: "healthy",
+            coolantTempC: 88.0,
+            batteryVoltage: 14.1,
+            fuelLevel: 72.0,
+            alertHeadline: nil,
+            timestamp: .now.addingTimeInterval(-300)
+        )
+    )
+}
+
+#Preview("Small · Coolant Hot", as: .systemSmall) {
+    VehicleHealthWidget()
+} timeline: {
+    VehicleHealthEntry(
+        date: .now,
+        snapshot: SharedSnapshot(
+            vehicleName: "Toyota Wigo",
+            verdictTitle: "Stop and check",
+            verdictSeverity: "critical",
+            coolantTempC: 114.0,
+            batteryVoltage: 13.9,
+            fuelLevel: 65.0,
+            alertHeadline: "Coolant hot · 114 °C",
+            timestamp: .now.addingTimeInterval(-60)
+        )
+    )
+}
+
+#Preview("Accessory Rectangular", as: .accessoryRectangular) {
+    VehicleHealthWidget()
+} timeline: {
+    VehicleHealthEntry(
+        date: .now,
+        snapshot: SharedSnapshot(
+            vehicleName: "Toyota Wigo",
+            verdictTitle: "Healthy",
+            verdictSeverity: "healthy",
+            coolantTempC: 88.0,
+            batteryVoltage: 14.1,
+            fuelLevel: 72.0,
+            alertHeadline: nil,
+            timestamp: .now.addingTimeInterval(-300)
+        )
+    )
 }
