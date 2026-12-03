@@ -90,4 +90,22 @@ Last updated: 2026-11-17
 | Fuel gauge "Normal" word + gauge tiles always reserve the status line (all 179×178); Adapter opens on Demo when in Demo; engine-off "Try demo" hidden in Demo | ✅ simulator | iPhone 17 simulator, Demo |
 | Antenna button VoiceOver label reads "Cellular Data" (needs "Adapter") | open | — |
 | Traffic log header `app=0.1.0` vs Settings version 1.0.0 | open | — |
-| CarPlay Simulator run (CP-1..CP-8) | ❓ not run | owner to connect Iro.iPhone in CarPlay Simulator |
+| CarPlay app opened to nothing: Info.plist CarPlay scene lacked `UISceneClassName = CPTemplateApplicationScene` | ✅ fixed; CP-1/CP-2 pass in CarPlay Simulator with Iro.iPhone (owner screenshot 3 Dec 10:13) | add screenshot to `docs/evidence/` |
+| CarPlay Health rows: equal-size row images (rings for Coolant/Battery/Fuel, tinted symbols for Health/Faults), "<verdict> · checked … ago", chevrons on Health and Faults (Faults row opens the Faults tab) | ⏳ built + installed on Iro.iPhone, not yet seen on the car screen | — |
+| CarPlay CP-3..CP-8 (update rate, alert, Faults tab, knob, Live Activity, widget) | ❓ not run | owner, CarPlay Simulator |
+
+## 3 Dec 2026 — first real-car run on iOS + CarPlay
+| Item | Status | Evidence |
+|---|---|---|
+| ELM327 init → live PIDs on iOS over BLE (`IOS-VLINK`, Wigo) | ✅ | [2026-12-03_phase3_phase5_live_data_carplay_wigo.md](evidence/2026-12-03_phase3_phase5_live_data_carplay_wigo.md) |
+| CarPlay on Lenovo D1: Health/Faults tabs, gauge rows, health check from the car | ✅ | same file + 4 stills |
+| Fuel level on the Wigo | ⚠ not reported by the car; CarPlay row now says so | same file |
+| Background BLE with phone locked (10 min drive), reconnect after force-close, Live Activity on the CarPlay dashboard | ✅ owner-reported 3 Dec | no screenshot / traffic log yet — add one |
+| CPAlertTemplate critical alert on the D1 | ⏳ | test with Demo › Overheat |
+
+**Versioning (3 Dec):** internal betas are `MARKETING_VERSION` 0.9.0 with `CURRENT_PROJECT_VERSION` = beta number (1, 2, 3 …); Settings shows "0.9.0-beta.N" (Android style). Apple rejects letters in the version, so "0.9.0-beta1" is display-only. First App Store release: 1.0.0.
+
+## 3 Dec 2026 — device scan and universal-car design
+- **BLE UART on the Obdla Link sample (JINXUSOLU JXSL-MIC34LE, ELM327 v2.3): works on this adapter from macOS** (`18F0` / `2AF0` / `2AF1`), evidence `docs/evidence/2026-12-03-device-scan/obd_report.json`. Not from this app.
+- First test car via laptop: 34 Mode 01 PIDs, no `012F`/`0110`/VIN, 3 cylinders, 9 ECUs (`obd_full_report.json`, `CAR-CAPABILITY-MAP.md`). Poll rate: unmeasured.
+- Universal-car spec `docs/CAPABILITY-MODEL.md`, `docs/VEHICLE-COVERAGE.md`, addenda in the architecture and UI docs, design boards: done. **App code: not started (unverified).**

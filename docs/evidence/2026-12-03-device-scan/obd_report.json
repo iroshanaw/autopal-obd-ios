@@ -1,0 +1,334 @@
+{
+  "time": "2026-12-03 12:22:38",
+  "device": {
+    "name": "IOS-Vlink",
+    "address": "3011B241-BD66-9F8B-271E-FEE369E0E38B"
+  },
+  "manufacturer": "JINXUSOLU",
+  "model": "JXSL-MIC34LE",
+  "firmware": null,
+  "gatt": [
+    {
+      "service": "0000180a-0000-1000-8000-00805f9b34fb",
+      "chars": [
+        {
+          "uuid": "00002a25-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "read"
+          ]
+        },
+        {
+          "uuid": "00002a28-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "read"
+          ]
+        },
+        {
+          "uuid": "00002a27-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "read"
+          ]
+        },
+        {
+          "uuid": "00002a29-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "read"
+          ]
+        },
+        {
+          "uuid": "00002a24-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "read"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "000018f0-0000-1000-8000-00805f9b34fb",
+      "chars": [
+        {
+          "uuid": "00002af0-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "indicate",
+            "notify"
+          ]
+        },
+        {
+          "uuid": "00002af1-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "write",
+            "write-without-response"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+      "chars": [
+        {
+          "uuid": "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
+          "props": [
+            "write-without-response",
+            "indicate",
+            "write",
+            "read",
+            "notify"
+          ]
+        }
+      ]
+    },
+    {
+      "service": "0000ff12-0000-1000-8000-00805f9b34fb",
+      "chars": [
+        {
+          "uuid": "0000ff14-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "notify"
+          ]
+        },
+        {
+          "uuid": "0000ff15-0000-1000-8000-00805f9b34fb",
+          "props": [
+            "read",
+            "write-without-response"
+          ]
+        }
+      ]
+    }
+  ],
+  "uart": {
+    "service": "000018f0-0000-1000-8000-00805f9b34fb",
+    "tx": "00002af1-0000-1000-8000-00805f9b34fb",
+    "rx": "00002af0-0000-1000-8000-00805f9b34fb",
+    "atz": [
+      "ELM327 v2.3"
+    ]
+  },
+  "adapter_voltage": [
+    "13.8V"
+  ],
+  "protocol": [
+    "AUTO, ISO 15765-4 (CAN 11/500)",
+    "A6"
+  ],
+  "mode01": [
+    {
+      "pid": "0101",
+      "name": "Monitor status / MIL",
+      "value": null,
+      "raw": "00 07 E1 00"
+    },
+    {
+      "pid": "0103",
+      "name": "Fuel system status",
+      "value": null,
+      "raw": "02 00"
+    },
+    {
+      "pid": "0104",
+      "name": "Engine load %",
+      "value": 40.4,
+      "raw": "67"
+    },
+    {
+      "pid": "0105",
+      "name": "Coolant temp \u00b0C",
+      "value": 79,
+      "raw": "77"
+    },
+    {
+      "pid": "0106",
+      "name": "Short fuel trim B1 %",
+      "value": 7.0,
+      "raw": "89"
+    },
+    {
+      "pid": "0107",
+      "name": "Long fuel trim B1 %",
+      "value": -2.3,
+      "raw": "7D"
+    },
+    {
+      "pid": "010B",
+      "name": "Intake manifold pressure kPa",
+      "value": 32,
+      "raw": "20"
+    },
+    {
+      "pid": "010C",
+      "name": "Engine RPM",
+      "value": 812.5,
+      "raw": "0C B2"
+    },
+    {
+      "pid": "010D",
+      "name": "Vehicle speed km/h",
+      "value": 0,
+      "raw": "00"
+    },
+    {
+      "pid": "010E",
+      "name": "Timing advance \u00b0",
+      "value": 3.0,
+      "raw": "86"
+    },
+    {
+      "pid": "010F",
+      "name": "Intake air temp \u00b0C",
+      "value": 48,
+      "raw": "58"
+    },
+    {
+      "pid": "0111",
+      "name": "Throttle position %",
+      "value": 16.9,
+      "raw": "2B"
+    },
+    {
+      "pid": "0113",
+      "name": "O2 sensors present",
+      "value": null,
+      "raw": "03"
+    },
+    {
+      "pid": "0115",
+      "name": "O2 B1S2",
+      "value": null,
+      "raw": "03 FF"
+    },
+    {
+      "pid": "011C",
+      "name": "OBD standard",
+      "value": null,
+      "raw": "06"
+    },
+    {
+      "pid": "011F",
+      "name": "Run time since start s",
+      "value": 28,
+      "raw": "00 1C"
+    },
+    {
+      "pid": "0121",
+      "name": "Distance with MIL on km",
+      "value": 0,
+      "raw": "00 00"
+    },
+    {
+      "pid": "0124",
+      "name": "O2 S1 \u03bb/V",
+      "value": null,
+      "raw": "80 83 6A 7B"
+    },
+    {
+      "pid": "012E",
+      "name": "Commanded evap purge %",
+      "value": null,
+      "raw": "00"
+    },
+    {
+      "pid": "0130",
+      "name": "Warm-ups since codes cleared",
+      "value": null,
+      "raw": "FF"
+    },
+    {
+      "pid": "0131",
+      "name": "Distance since codes cleared km",
+      "value": 7934,
+      "raw": "1E FE"
+    },
+    {
+      "pid": "0133",
+      "name": "Barometric pressure kPa",
+      "value": 92,
+      "raw": "5C"
+    },
+    {
+      "pid": "0134",
+      "name": "O2 S1 \u03bb/mA",
+      "value": null,
+      "raw": "80 8A 80 02"
+    },
+    {
+      "pid": "013C",
+      "name": "Catalyst temp B1S1 \u00b0C",
+      "value": null,
+      "raw": "06 92"
+    },
+    {
+      "pid": "013E",
+      "name": "Catalyst temp B1S2 \u00b0C",
+      "value": null,
+      "raw": "04 04"
+    },
+    {
+      "pid": "0142",
+      "name": "Control module voltage V",
+      "value": 13.945,
+      "raw": "36 79"
+    },
+    {
+      "pid": "0144",
+      "name": "Commanded \u03bb",
+      "value": null,
+      "raw": "80 71"
+    },
+    {
+      "pid": "0145",
+      "name": "Relative throttle %",
+      "value": 0.0,
+      "raw": "00"
+    },
+    {
+      "pid": "0147",
+      "name": "Abs throttle B %",
+      "value": null,
+      "raw": "7D"
+    },
+    {
+      "pid": "0149",
+      "name": "Accel pedal D %",
+      "value": 16.1,
+      "raw": "29"
+    },
+    {
+      "pid": "014A",
+      "name": "Accel pedal E %",
+      "value": null,
+      "raw": "51"
+    },
+    {
+      "pid": "014C",
+      "name": "Commanded throttle %",
+      "value": null,
+      "raw": "2B"
+    },
+    {
+      "pid": "014D",
+      "name": "Time with MIL on min",
+      "value": 0,
+      "raw": "00 00"
+    },
+    {
+      "pid": "014E",
+      "name": "Time since codes cleared min",
+      "value": 20343,
+      "raw": "4F 77"
+    },
+    {
+      "pid": "0151",
+      "name": "Fuel type",
+      "value": null,
+      "raw": "01"
+    }
+  ],
+  "vin": [
+    "014",
+    "0: 49 02 01 FF FF FF",
+    "1: FF FF FF FF FF FF FF",
+    "2: FF FF FF FF FF FF FF"
+  ],
+  "dtc_stored": [],
+  "dtc_pending": []
+}

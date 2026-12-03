@@ -10,8 +10,13 @@ public struct SettingsView: View {
     
     private static var versionString: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let version = info?["CFBundleShortVersionString"] as? String ?? "0.9.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
+        // Apple allows only numbers in the version, so betas are 0.x.y and the build number is the beta number:
+        // 0.9.0 (1) is shown as "0.9.0-beta.1", like Android's versionName. 1.0.0 and later show "1.0.0 (7)".
+        if version.hasPrefix("0.") {
+            return "\(version)-beta.\(build)"
+        }
         return "\(version) (\(build))"
     }
     
@@ -138,15 +143,21 @@ public struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(AutopalTokens.inkMuted)
                     
-                    Link(destination: AppLinks.privacyPolicy) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Privacy policy")
-                            Text("Obdla keeps your car data on this phone. No account, no ads, no cloud.")
-                                .font(.footnote)
-                                .foregroundStyle(AutopalTokens.inkMuted)
+                    if AppLinks.pagesAreLive {
+                        Link(destination: AppLinks.privacyPolicy) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Privacy policy")
+                                Text("Obdla keeps your car data on this phone. No account, no ads, no cloud.")
+                                    .font(.footnote)
+                                    .foregroundStyle(AutopalTokens.inkMuted)
+                            }
                         }
+                        Link("Terms of use", destination: AppLinks.terms)
+                    } else {
+                        Text("Obdla keeps your car data on this phone. No account, no ads, no cloud.")
+                            .font(.footnote)
+                            .foregroundStyle(AutopalTokens.inkMuted)
                     }
-                    Link("Terms of use", destination: AppLinks.terms)
                 }
             }
             .background(AutopalTokens.bg)

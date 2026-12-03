@@ -59,3 +59,24 @@ Android wording matched the design PNGs; iOS mostly did not. iOS was changed to 
 | Traffic log | ✅ | Title "Traffic log", real adapter chip, same privacy note |
 | Car screen | intended difference | Android Auto grid has Engine and a "Mute 10 min" header action; CarPlay list has no Engine row and its alert has only "OK" (CarPlay rules) |
 | Design canvas | ⚠ open | The Claude Design boards still show "Alert sound" (both) and "Mute for" (iOS Settings) and the iOS Wi-Fi steps. Update those boards and re-export the Settings and Adapter PNGs. |
+
+## Universal-car changes (3 Dec, docs/CAPABILITY-MODEL.md) — docs and design done, **code not started on either app**
+Shared data files (`readings.json`, `ble_candidates.json`, `profiles/`) and the `.elm` fixtures are byte-identical in both repos. No car-specific code on either platform.
+| Area | Both apps must | Android | iOS |
+|---|---|---|---|
+| Discovery → `VehicleCapabilities` | Same steps, budget and field names (CM §2) | ☐ | ☐ |
+| Fingerprint key (VIN optional) | Saved car keyed by fingerprint; migrate existing VIN-keyed data | ☐ | ☐ |
+| Readings registry | Decode from `readings.json`; no PID formulas in code | ☐ | ☐ |
+| Adaptive slots | Home, AA grid / CarPlay list, widgets, Live Activity; slot 4 Fuel → Intake air → Outside | ☐ | ☐ |
+| Not-reported line | Same words, max 4 names | ☐ | ☐ |
+| Health check rows 2 and 6 | "Readiness & code history", "Misfires" / "Sensors live" | ☐ | ☐ |
+| Faults | History line, permanent codes, misfire counters, Fault detail with freeze frame | ☐ | ☐ |
+| Vehicle details | Engine identity group | ☐ | ☐ |
+| Setup step 4 | No-VIN variant | ☐ | ☐ |
+| Fuel alerts | Only when slot 4 is a fuel source | ☐ | ☐ |
+| Service allowlist | `ElmSession` refuses write/control services and EEPROM AT commands | ☐ | ☐ |
+| BLE candidates | From `ble_candidates.json`; write only to the accepted UART characteristic | ☐ | ☐ |
+| Ignition sense | `ATIGN` when supported | ☐ | ☐ |
+| Demo scenarios | "No fuel level, no VIN", "Codes cleared" | ☐ | ☐ |
+| Fixture | `petrol-can11-nofuel-novin.elm` passes the 6 assertions in CM §8 | ☐ | ☐ |
+| Design exports | UI addendum lists the boards | ☐ | ☐ |

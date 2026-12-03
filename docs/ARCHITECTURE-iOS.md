@@ -1,5 +1,17 @@
 # Autopal OBD — iOS, iPhone Duo & CarPlay Architecture
 
+> **3 Dec 2026 — universal-car addendum** (supersedes the parts of this file named below; the full spec is `docs/CAPABILITY-MODEL.md`, identical in both repos).
+> The first device scan (`docs/evidence/2026-12-03-device-scan/`) found a car with **no fuel level (`012F`), no MAF (`0110`), no VIN** and 9 ECUs on the bus. Obdla must work on any OBD-II car, so:
+> 1. **No car, make, ECU address** (beyond the J1979 ones: `7DF`, `7E0`–`7E7` → `7E8`–`7EF`, 29-bit equivalents) **or adapter UUID in code.** Car differences come from discovery or from shared data files (`readings.json`, `ble_candidates.json`, `profiles/`) that are byte-identical in both repos.
+> 2. **Discovery → `VehicleCapabilities`** (adapter features incl. `ATIGN` and multi-PID, protocol, Mode 01/02/06/09 sets, cylinders, identity). The saved car is keyed by a **fingerprint** (VIN when valid, else a hash); this supersedes "keyed by VIN" / "cache protocol per VIN". An all-`FF` VIN is absent.
+> 3. **Decoding is data:** `readings.json` + a fixed list of decoder kinds replaces per-PID formulas in `PidCatalog`; the decode table in this file is that file's v1 content (adds `0B`, `30`, `31`, `3C`/`3E`, `4E`, `51`). Values outside `plausible` show "—".
+> 4. **Adaptive slots:** the four Home / car-screen gauges are slots resolved once per connection: Engine (rpm → load) · Coolant (coolant → oil) · Battery (`0142` → `ATRV`) · Fuel (`012F` → profile fuel → intake air → ambient). Fuel alerts run only when slot 4 is a fuel source. "Not reported by this car: …" names what's missing.
+> 5. **New v1 data (standard OBD only):** Mode `0A` permanent codes; Mode 06 misfire counters (MIDs `A1`–`AD`, TID `0B` last-10-drive average, `0C` this drive); Mode 02 freeze frame for stored codes; Mode 09 `0A`/`04` identity; code history from `0130`/`0131`/`014E` + incomplete monitors. Discovery after LIVE never delays the first reading.
+> 6. **Service allowlist in `ElmSession`:** only `01 02 03 06 07 09 0A` (and `13 19 1A 21 22` for enhanced profiles, which ship empty and switched off) may be sent; `AT@3` and `ATPP…SV/ON` are refused and logged `INFO REFUSED`. Mode 04 and every write/control service stay forbidden.
+> 7. **Health check:** still six rows; row 2 = "Readiness & code history", row 6 = "Misfires" (falls back to "Sensors live" when the car has no misfire counters).
+> 8. **Transport:** I6 updated: the dongle's BLE UART (`18F0` / RX `2AF0` / TX `2AF1`) answered `ATZ` → `ELM327 v2.3` and a full Mode 01/03/06/09 session from macOS CoreBluetooth [Certain]; the same on iPhone is [Likely] and still Phase 0 evidence.
+> **Code status:** not started on either app (see `docs/PARITY.md`, "Universal-car changes").
+
 Version 1.0 · 27 October 2026 · Companion to the Android architecture (same product, same protocol, same tests).
 Confidence tags: **[Certain]** verified fact, **[Likely]** strong inference, **[Guessing]** must be tested.
 

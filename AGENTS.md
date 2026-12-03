@@ -15,6 +15,7 @@ screen, wording, threshold or check, read `docs/PARITY.md` and make the same cha
 PARITY.md's open list). Shared code twins: `HealthCheck` (core), `HealthCheckText`, `ReadingText`, alert wording, `alert_scenarios.csv`.
 
 ## Before any task
+0. **Universal-car rule (3 Dec):** no car, make, ECU address or adapter UUID in code; read `docs/CAPABILITY-MODEL.md` before touching discovery, decoding, readings, slots, Health check, Faults, setup or car screens.
 1. Read `docs/STATUS-iOS.md` (what is proven) and `docs/ARCHITECTURE-iOS.md` (the design).
 2. Read `docs/TESTING-iOS.md` before tests; `docs/UI_DESIGN-iOS.md` before any UI, widget, Live Activity or CarPlay work.
 3. Anything larger than one file: use plan mode (`/plan`) and wait for approval.
