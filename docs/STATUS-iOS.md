@@ -74,3 +74,20 @@ Last updated: 2026-11-17
 | Wi-Fi tab = "coming soon" (as Android) | ⏳ | — |
 | Notification permission requested in setup, but no notification is ever sent | open | — |
 | Reconnect to the saved adapter on launch | ⏳ not compiled | — |
+
+## 3 Dec 2026 — device build + Demo fixes (Claude, Xcode)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Device build on Iro.iPhone (iPhone 16, iOS 27.2.1) signed with `carplay-driving-task` + `group.com.obdla.app`, installs and launches | ✅ works on Iro.iPhone (launch only) | `codesign -d --entitlements` on the Debug-iphoneos build; screens not exercised on the phone |
+| Render-thread crash in dynamic colour tokens (`tokens_to_swift.py`: `@Sendable` provider, `nonisolated UIColor.init(rgb:)`) | ✅ passes simulator walk-through | iPhone 17 simulator, no crash over two ~10 min sessions |
+| Demo car parked in every scenario (speed 0, ~800 rpm idle), same as Android demo; health check runs in Demo | ✅ simulator | iPhone 17 simulator: Normal → "DEMO · Healthy", six checks |
+| "Engine Off at Rest" shows Engine off; switching back resumes live (fresh demo session) | ✅ simulator | iPhone 17 simulator |
+| Traffic log: no ~60 s freeze (lazy rows, index IDs); demo header `transport=Demo device=Simulated`, real export date | ✅ simulator | iPhone 17 simulator |
+| Health check "Run again" + result cleared on Demo scenario change (iOS only; Android on PARITY open list) | ✅ simulator | iPhone 17 simulator: Overheat → "Stop and check", Cooling 119 °C; Charging fault → "Service soon", 11.6 V |
+| "Run again" sits under the floating tab bar until scrolled; idle "Ready to check" card shows a HEALTHY badge; cancelling a rerun drops the previous result | open | — |
+| Home status line no longer truncated (toolbar item: no shared glass background, natural width) | ✅ simulator | iPhone 17 simulator: "Live · Demo", "Ignition off? · Demo", "Not connected", collapsed title, landscape. Untested: long "Live · Bluetooth LE · <adapter>" may reach the centred inline title when scrolled |
+| Fuel gauge "Normal" word + gauge tiles always reserve the status line (all 179×178); Adapter opens on Demo when in Demo; engine-off "Try demo" hidden in Demo | ✅ simulator | iPhone 17 simulator, Demo |
+| Antenna button VoiceOver label reads "Cellular Data" (needs "Adapter") | open | — |
+| Traffic log header `app=0.1.0` vs Settings version 1.0.0 | open | — |
+| CarPlay Simulator run (CP-1..CP-8) | ❓ not run | owner to connect Iro.iPhone in CarPlay Simulator |

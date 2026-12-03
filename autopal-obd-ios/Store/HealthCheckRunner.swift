@@ -61,6 +61,13 @@ public final class HealthCheckRunner {
         state = .unavailable(.cancelled)
     }
 
+    /// Stops any run and forgets the last result (e.g. the Demo scenario changed).
+    public func reset() {
+        task?.cancel()
+        task = nil
+        state = .idle
+    }
+
     private func currentSnapshot() -> VehicleSnapshot {
         VehicleSnapshot(phase: store.phase, readings: store.readings, readiness: store.readiness,
                         storedDtcs: store.storedDtcs, pendingDtcs: store.pendingDtcs)

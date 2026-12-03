@@ -37,6 +37,10 @@ public struct AdapterSetupView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                // Open on the tab that matches how the app is connected now.
+                .onAppear {
+                    if appModel.settingsStore.isDemoMode { selectedTab = .demo }
+                }
                 
                 // Selected tab content
                 switch selectedTab {

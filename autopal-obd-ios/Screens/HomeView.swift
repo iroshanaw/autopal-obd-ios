@@ -55,9 +55,12 @@ public struct HomeView: View {
             .navigationTitle(appModel.settingsStore.vehicleName)
             .navigationBarTitleDisplayMode(containerWidth < 300 ? .inline : .large)
             .toolbar {
+                // Status line, not a button: no glass bubble, and its natural width so the
+                // toolbar doesn't squeeze it to "Liv e…".
                 ToolbarItem(placement: .topBarLeading) {
                     statusHeader
                 }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         AdapterSetupView()
@@ -243,7 +246,10 @@ public struct HomeView: View {
             Text(statusLineText)
                 .font(.caption2.bold())
                 .foregroundStyle(appModel.vehicleStore.isLive ? AutopalTokens.ink : AutopalTokens.inkMuted)
+                .lineLimit(1)
         }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
     
     private var statusLineText: String {
@@ -380,7 +386,7 @@ public struct HomeView: View {
                 warningThreshold: 15,
                 criticalThreshold: 7,
                 isWarningBelow: true,
-                caption: fuel.flatMap { $0 <= 7 ? "Very low" : ($0 <= 15 ? "Low" : nil) }
+                caption: fuel.map { $0 <= 7 ? "Very low" : ($0 <= 15 ? "Low" : "Normal") }
             )
         }
     }

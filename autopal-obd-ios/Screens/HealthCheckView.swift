@@ -95,8 +95,7 @@ public struct HealthCheckView: View {
                     .animation(AutopalMotion.medium, value: progress)
                 VStack(spacing: 2) {
                     Text("\(Int(progress * 100))%")
-                        .font(.system(size: 40, weight: .bold))
-                        .monospacedDigit()
+                        .font(AutopalFont.number(40))
                         .foregroundStyle(AutopalTokens.ink)
                     Text("\(secondsLeft)s left")
                         .font(.caption)
@@ -131,24 +130,31 @@ public struct HealthCheckView: View {
     }
 
     private func resultButtons(result: HealthCheckResult, finishedAt: Date, wasDemo: Bool) -> some View {
-        HStack(spacing: AutopalTokens.Spacing.s2) {
-            ShareLink(item: report(result: result, finishedAt: finishedAt, wasDemo: wasDemo)) {
-                Label("Share with mechanic", systemImage: "square.and.arrow.up")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(AutopalTokens.primary)
-                    .foregroundStyle(AutopalTokens.onPrimary)
-                    .clipShape(Capsule())
+        VStack(spacing: AutopalTokens.Spacing.s2) {
+            HStack(spacing: AutopalTokens.Spacing.s2) {
+                ShareLink(item: report(result: result, finishedAt: finishedAt, wasDemo: wasDemo)) {
+                    Label("Share with mechanic", systemImage: "square.and.arrow.up")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(AutopalTokens.primary)
+                        .foregroundStyle(AutopalTokens.onPrimary)
+                        .clipShape(Capsule())
+                }
+                Button(action: onDetails) {
+                    Text("Details")
+                        .font(.headline)
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, AutopalTokens.Spacing.s4)
+                        .foregroundStyle(AutopalTokens.ink)
+                        .overlay(Capsule().stroke(AutopalTokens.outline, lineWidth: 1))
+                }
             }
-            Button(action: onDetails) {
-                Text("Details")
-                    .font(.headline)
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, AutopalTokens.Spacing.s4)
-                    .foregroundStyle(AutopalTokens.ink)
-                    .overlay(Capsule().stroke(AutopalTokens.outline, lineWidth: 1))
-            }
+            // Not in the design or on Android yet (docs/PARITY.md open list)
+            Button("Run again") { runner.start() }
+                .font(.headline)
+                .foregroundStyle(AutopalTokens.primary)
+                .padding(.vertical, AutopalTokens.Spacing.s2)
         }
         .padding(.top, AutopalTokens.Spacing.s2)
     }

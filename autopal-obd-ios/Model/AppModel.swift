@@ -63,6 +63,8 @@ public final class AppModel {
     /// Switches the simulated vehicle scenario in real time.
     public func setDemoScenario(_ scenario: SimulatedElm327Transport.Scenario) {
         settingsStore.demoScenario = scenario
+        // A result from the previous scenario no longer describes this car.
+        healthCheckRunner.reset()
         Task {
             await connectionManager.setDemoScenario(scenario)
         }

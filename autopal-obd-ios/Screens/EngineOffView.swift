@@ -98,10 +98,12 @@ public struct EngineOffView: View {
                         appModel.connectBle()
                     }
                     .buttonStyle(.glassProminent)
-                    Button("Try demo") {
-                        appModel.connectDemo(scenario: .normal)
+                    if !appModel.settingsStore.isDemoMode {
+                        Button("Try demo") {
+                            appModel.connectDemo(scenario: .normal)
+                        }
+                        .buttonStyle(.glass)
                     }
-                    .buttonStyle(.glass)
                 }
             }
             .padding(AutopalTokens.Spacing.s4)

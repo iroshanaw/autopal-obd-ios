@@ -43,7 +43,7 @@ public actor ConnectionManager {
         let transport = SimulatedElm327Transport(scenario: scenario, clock: clock)
         self.simulatedTransport = transport
         
-        let client = ObdClient(transport: transport, clock: clock)
+        let client = ObdClient(transport: transport, clock: clock, transportType: "Demo", device: "Simulated")
         self.client = client
         
         startForwarding(from: client, transport: transport)
@@ -51,7 +51,13 @@ public actor ConnectionManager {
     
     /// Dynamically switches scenario while staying in Demo mode.
     public func setDemoScenario(_ scenario: SimulatedElm327Transport.Scenario) {
-        guard case .demo = activeMode, let transport = simulatedTransport else {
+        guard case .demo(let current) = activeMode, let transport = simulatedTransport else {
+            connectDemo(scenario: scenario)
+            return
+        }
+        // "No ECU" is only detected during the init sequence, and the poll loop stops once it is reached,
+        // so switching into or out of ignition-off needs a fresh session.
+        if scenario == .ignitionOff || current == .ignitionOff {
             connectDemo(scenario: scenario)
             return
         }
@@ -142,7 +148,7 @@ public actor ConnectionManager {
     
     /// Returns the exported traffic log of the current/last session.
     public func exportTrafficLog() async -> String? {
-        await client?.trafficLogExport()
+        await client?.trafficLogExport(isoDate: Date.now.ISO8601Format())
     }
     
     /// Bridges the ObdClient's snapshot stream into the connection manager's external stream.

@@ -287,7 +287,8 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
     private func computeRpm(t: Double) -> Double {
         switch _scenario {
         case .normal, .overheat, .chargingFault, .vacuumLeak, .dropout:
-            return 850.0 + 450.0 * (1.0 + sin(t * 0.25))
+            // Warm idle: the demo car is parked so the health check can run in every scenario
+            return 800.0 + 30.0 * sin(t * 0.25)
         case .misfire:
             // Stumbling idle with roughness
             return 750.0 + 150.0 * sin(t * 0.8)
@@ -296,13 +297,9 @@ public final class SimulatedElm327Transport: ObdTransport, @unchecked Sendable {
         }
     }
 
+    /// Parked in every scenario, same as the Android demo (`initialSpeed = 0.0`); the health check refuses to run while moving.
     private func computeSpeed(t: Double) -> Double {
-        switch _scenario {
-        case .ignitionOff:
-            return 0.0
-        default:
-            return max(0.0, 35.0 + 20.0 * sin(t * 0.2))
-        }
+        0.0
     }
 
     private func computeCoolant(t: Double) -> Double {

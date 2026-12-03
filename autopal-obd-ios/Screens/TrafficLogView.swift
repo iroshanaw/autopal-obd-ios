@@ -5,7 +5,9 @@ import AutopalCore
 public struct TrafficLogView: View {
     @Environment(AppModel.self) private var appModel
     @State private var logContent: String = "Loading traffic log..."
-    
+    /// Split once when the log loads; log lines repeat, so rows are identified by position, not text.
+    @State private var logLines: [String] = ["Loading traffic log..."]
+
     public init() {}
     
     public var body: some View {
@@ -32,9 +34,9 @@ public struct TrafficLogView: View {
                 }
                 
                 // Traffic Log Output
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(logLines, id: \.self) { line in
-                        logLineView(line)
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(logLines.indices, id: \.self) { index in
+                        logLineView(logLines[index])
                     }
                 }
                 .padding(AutopalTokens.Spacing.s3)
@@ -70,13 +72,10 @@ public struct TrafficLogView: View {
             if let export = await appModel.connectionManager.exportTrafficLog() {
                 logContent = export
             } else {
-                logContent = "# autopal-traffic-log v1\n# No session active"
+                logContent = "# No session active"
             }
+            logLines = logContent.components(separatedBy: "\n").filter { !$0.isEmpty }
         }
-    }
-    
-    private var logLines: [String] {
-        logContent.components(separatedBy: "\n").filter { !$0.isEmpty }
     }
     
     private func logLineView(_ line: String) -> some View {

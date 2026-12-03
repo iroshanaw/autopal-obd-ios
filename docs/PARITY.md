@@ -37,6 +37,8 @@ This file is identical in both repos. Update both copies together.
 | Mute 10 min | Hides warnings, never critical | `AlertMuteController` | ✅ same since 3 Dec (`VehicleStore.primaryAlert`) |
 | Car screen | AA store grid: Health · Coolant · Battery · Fuel · Engine · Faults | matches (1 Dec) | CarPlay list: Health · Coolant · Battery · Fuel · Faults (no Engine: CarPlay forbids real-time engine data) — intended difference |
 
+- **Open (03 Dec):** iOS phone Fuel gauge shows "Normal" above 15 % (like Engine / Coolant on iOS); Android `ReadingText.fuel` gives no word. Decide one rule for both. Engine-off "Try demo" hidden while already in Demo (iOS).
+- **Open (03 Dec):** iOS health check result has a "Run again" button, and changing the Demo scenario clears the last result. Android has neither; add both to Android. iOS demo car is now parked (speed 0, ~800 rpm), matching the Android demo.
 - **Open (01 Dec):** Android Auto grid now shows short status words ("Normal", "Charging") and puts DEMO in the header title ("Vehicle health · DEMO") because 800×480 cuts text at ~13 characters. Check CarPlay list rows use the same words and DEMO placement.
 
 ## Audit + fixes 3 Dec 2026 (Claude; **neither app compiled after these edits**: build both before trusting this table)
