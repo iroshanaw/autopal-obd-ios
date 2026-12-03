@@ -17,6 +17,11 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
     public static private(set) var shared: CarPlaySceneDelegate?
 
     private var interfaceController: CPInterfaceController?
+    
+    /// The car screen's traits (light/dark, scale): gauge images follow the car, not the phone (UI_DESIGN-iOS §8a).
+    private var carTraits: UITraitCollection {
+        interfaceController?.carTraitCollection ?? UITraitCollection(userInterfaceStyle: .dark)
+    }
     private var healthListTemplate: CPListTemplate?
     private var faultsListTemplate: CPListTemplate?
     private var rootTabBarTemplate: CPTabBarTemplate?
@@ -170,29 +175,31 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
 
         var items: [CPListItem] = []
 
-        // 1. Overall Health Verdict with "updated ... ago" (UI_DESIGN-iOS §7 & ios-carplay-Health-Night.png)
-        let ageText = formatUpdatedAge(store.lastUpdated)
-        let verdictDetail: String
-        if store.phase == .disconnected || store.phase == .noEcu {
-            verdictDetail = "\(store.verdict.title) · not connected"
-        } else {
-            verdictDetail = "\(store.verdict.title) · updated \(ageText)"
-        }
+        // 1. Overall verdict + when the last full check ran (ios-carplay-Health-Night.png: "Healthy · checked 2 days ago")
+        let verdictTitle = store.verdict.title
         // One-touch health check from the car (same HealthCheckRunner as the phone and Android Auto).
-        var healthDetail = verdictDetail
+        var healthDetail: String
+        if store.phase == .disconnected || store.phase == .noEcu {
+            healthDetail = "\(verdictTitle) · not connected"
+        } else {
+            healthDetail = "\(verdictTitle) · tap to check"
+        }
         if let runner = AppModel.shared?.healthCheckRunner {
             switch runner.state {
             case .running(let progress):
                 healthDetail = "Checking… \(Int(progress * 100))%"
             case .done(let result, let finishedAt, let wasDemo, _) where Date().timeIntervalSince(finishedAt) < 30 * 60:
                 healthDetail = "\(wasDemo ? "DEMO · " : "")Check: \(HealthCheckText.verdict(result.verdict))"
+            case .done(_, let finishedAt, _, _):
+                healthDetail = "\(verdictTitle) · checked \(RelativeTime.ago(finishedAt))"
             case .unavailable(.vehicleMoving):
                 healthDetail = "Park the car to run a check"
             default:
-                if store.phase == .live { healthDetail += " · tap to check" }
+                break
             }
         }
         let verdictItem = CPListItem(text: "Health", detailText: healthDetail)
+        verdictItem.accessoryType = .disclosureIndicator
         verdictItem.handler = { _, completion in
             // CarPlay calls list handlers on the main thread.
             MainActor.assumeIsolated {
@@ -204,13 +211,13 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         }
         switch store.verdict.severity {
         case .healthy:
-            verdictItem.setImage(UIImage(systemName: "checkmark.circle.fill"))
+            verdictItem.setImage(CarPlayGaugeImage.symbol("checkmark.circle", level: .normal, traits: carTraits))
         case .attention:
-            verdictItem.setImage(UIImage(systemName: "exclamationmark.triangle.fill"))
+            verdictItem.setImage(CarPlayGaugeImage.symbol("exclamationmark.triangle", level: .warning, traits: carTraits))
         case .critical:
-            verdictItem.setImage(UIImage(systemName: "xmark.octagon.fill"))
+            verdictItem.setImage(CarPlayGaugeImage.symbol("xmark.octagon", level: .critical, traits: carTraits))
         case .notConnected:
-            verdictItem.setImage(UIImage(systemName: "bolt.slash.fill"))
+            verdictItem.setImage(CarPlayGaugeImage.symbol("bolt.slash", level: .normal, traits: carTraits))
         }
         items.append(verdictItem)
 
@@ -226,7 +233,8 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
             coolantIcon = "thermometer"
         }
         let coolantItem = CPListItem(text: "Coolant", detailText: coolantDetail)
-        coolantItem.setImage(UIImage(systemName: coolantIcon))
+        coolantItem.setImage(store.coolantTempC.map { CarPlayGaugeImage.coolant($0, traits: carTraits) }
+            ?? CarPlayGaugeImage.symbol(coolantIcon, level: .normal, traits: carTraits))
         items.append(coolantItem)
 
         // 3. Battery Voltage (Title constant: "Battery")
@@ -241,7 +249,9 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
             batteryIcon = "bolt.fill"
         }
         let batteryItem = CPListItem(text: "Battery", detailText: batteryDetail)
-        batteryItem.setImage(UIImage(systemName: batteryIcon))
+        batteryItem.setImage(store.batteryVoltage.map {
+            CarPlayGaugeImage.battery($0, word: ReadingText.battery($0, rpm: store.engineRpm), traits: carTraits)
+        } ?? CarPlayGaugeImage.symbol(batteryIcon, level: .normal, traits: carTraits))
         items.append(batteryItem)
 
         // 4. Fuel Level (Title constant: "Fuel")
@@ -249,25 +259,38 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         if let f = store.fuelLevel {
             fuelDetail = "\(Int(f)) %"
         } else {
-            fuelDetail = "Not available"
+            // Live but no fuel reading: this car doesn't report PID 2F (e.g. Toyota Wigo). Say so, never "0 %".
+            fuelDetail = store.isLive ? "Not reported by this car" : "Not available"
         }
         let fuelItem = CPListItem(text: "Fuel", detailText: fuelDetail)
-        fuelItem.setImage(UIImage(systemName: "fuelpump.fill"))
+        fuelItem.setImage(store.fuelLevel.map { CarPlayGaugeImage.fuel($0, traits: carTraits) }
+            ?? CarPlayGaugeImage.symbol("fuelpump", level: .normal, traits: carTraits))
         items.append(fuelItem)
 
         // 5. Faults Summary (Title constant: "Faults", matching UI_DESIGN-iOS §7)
         let faultsDetail: String
-        let faultsIcon: String
+        let faultsImage: UIImage
         if store.storedDtcs.isEmpty {
             faultsDetail = "No codes"
-            faultsIcon = "checkmark.circle.fill"
+            faultsImage = CarPlayGaugeImage.symbol("checkmark.circle", level: .normal, traits: carTraits)
         } else {
             let count = store.storedDtcs.count
             faultsDetail = "\(count) code\(count == 1 ? "" : "s")"
-            faultsIcon = "exclamationmark.triangle.fill"
+            let critical = store.storedDtcs.contains { ReadingText.dtcInfo($0).critical }
+            faultsImage = CarPlayGaugeImage.symbol("exclamationmark.triangle", level: critical ? .critical : .warning, traits: carTraits)
         }
         let faultsItem = CPListItem(text: "Faults", detailText: faultsDetail)
-        faultsItem.setImage(UIImage(systemName: faultsIcon))
+        faultsItem.setImage(faultsImage)
+        // Opens the Faults tab, so it gets a chevron (Coolant / Battery / Fuel don't open anything).
+        faultsItem.accessoryType = .disclosureIndicator
+        faultsItem.handler = { [weak self] _, completion in
+            MainActor.assumeIsolated {
+                if let self, let tabBar = self.rootTabBarTemplate, let faults = self.faultsListTemplate {
+                    tabBar.select(faults)
+                }
+            }
+            completion()
+        }
         items.append(faultsItem)
 
         return items
@@ -285,7 +308,8 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         if allCodes.isEmpty {
             let clearItem = CPListItem(
                 text: "No fault codes",
-                detailText: "All emission & engine monitors clear"
+                // Only what the car said: no codes. Readiness monitors are shown on the phone's Faults tab.
+                detailText: "No stored or pending codes"
             )
             clearItem.setImage(UIImage(systemName: "checkmark.circle.fill"))
             return [clearItem]
@@ -342,20 +366,5 @@ public final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationScene
         self.currentAlertTemplate = alertTemplate
 
         interfaceController.presentTemplate(alertTemplate, animated: true, completion: nil)
-    }
-
-    // MARK: - Helpers
-
-    private func formatUpdatedAge(_ date: Date?) -> String {
-        guard let date else { return "just now" }
-        let seconds = max(0, Int(Date().timeIntervalSince(date)))
-        if seconds < 5 {
-            return "just now"
-        } else if seconds < 60 {
-            return "\(seconds) s ago"
-        } else {
-            let mins = seconds / 60
-            return "\(mins) min ago"
-        }
     }
 }
